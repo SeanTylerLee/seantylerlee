@@ -52,6 +52,7 @@
     noRoute: "State page had no route line",
     txprosNoRoute: "State returned no route line",
     txprosHTTP: "State website returned an error",
+    txprosHttp: "State website returned an error",
     txprosMessage: "State website session failed",
     invalidResponse: "Unexpected answer from the state website",
     pageFailed: "State permit page did not open",
@@ -62,10 +63,14 @@
     request_timed_out: "Request timed out",
     network_error: "Network error",
     ended_unexpectedly: "App closed unexpectedly",
-    crash_report: "Crash report from iOS",
+    crash_report: "Crash report",
+    app_not_responding: "App froze and was closed",
+    native_crash: "Crash outside the app's own code",
+    out_of_memory: "Phone ran out of memory",
+    play_store_unreachable: "Google Play could not be reached",
     snap_failed: "Mapbox could not match the permit",
     snap_rejected: "Mapbox match did not fit the permit",
-    products_unavailable: "Subscription not available from the App Store",
+    products_unavailable: "Subscription not available from the store",
     products_load_failed: "Subscription could not load",
     purchase_failed: "Purchase failed",
     purchase_pending: "Purchase waiting for approval",
@@ -85,6 +90,7 @@
     location_off: "Location is turned off for the app",
     location_restricted: "Location is restricted on the phone",
     location_not_precise: "Precise Location is turned off",
+    location_services_off: "Location is turned off for the whole phone",
     left: "Left the route",
     rejoined: "Back on route",
     arrived: "Arrived",
@@ -127,6 +133,11 @@
     var text = String(code || "");
     if (!text) return "No reason given";
     if (REASON_LABEL[text]) return REASON_LABEL[text];
+    // Android sends a plain error message as a code ("could_not_read_that_permit_file").
+    if (text.indexOf("_") > 0) {
+      var words = text.replace(/_/g, " ");
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    }
     return text;
   }
 

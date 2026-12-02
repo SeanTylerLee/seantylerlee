@@ -18,7 +18,7 @@
   var DEFAULT_PAUSE = "Imports for this state are paused while we fix a problem. Please try again later.";
 
   var imports = {};
-  var minVersion = { ios: "", message: "" };
+  var minVersion = { ios: "", android: "", message: "" };
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -59,6 +59,8 @@
       '<p class="ip-hint">Phones on a version lower than this see your message with an Update button when they open the app. They can still tap Later and keep using the app. Leave the version empty to turn this off.</p>' +
       '<div class="sw-row"><label class="sw-toggle"><strong>Lowest iPhone version that is not asked</strong></label>' +
         '<input type="text" class="sw-version" data-sw="min-ios" maxlength="20" placeholder="for example 5.2.0" value="' + esc(minVersion.ios || "") + '" /></div>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Lowest Android version that is not asked</strong></label>' +
+        '<input type="text" class="sw-version" data-sw="min-android" maxlength="20" placeholder="for example 5.2.0" value="' + esc(minVersion.android || "") + '" /></div>' +
       '<div class="sw-row"><label class="sw-toggle"><strong>Message</strong></label>' +
         '<input type="text" class="sw-message" data-sw="min-message" maxlength="240" placeholder="A newer version of Permit Path is available with important fixes." value="' + esc(minVersion.message || "") + '" /></div>' +
       '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-min"' + (saving ? " disabled" : "") + ">Save update message</button></div>" +
@@ -100,14 +102,19 @@
     var saveMin = root.querySelector('[data-sw="save-min"]');
     if (saveMin) saveMin.onclick = function () {
       var version = root.querySelector('[data-sw="min-ios"]').value.trim();
+      var android = root.querySelector('[data-sw="min-android"]').value.trim();
       var message = root.querySelector('[data-sw="min-message"]').value.trim();
-      if (version && !/^\d+(\.\d+){0,3}$/.test(version)) {
+      var shape = /^\d+(\.\d+){0,3}$/;
+      if ((version && !shape.test(version)) || (android && !shape.test(android))) {
         error = "Write the version like 5.2.0.";
         render();
         return;
       }
-      minVersion = { ios: version, message: message };
-      save("min_version", minVersion, version ? "Saved. Versions below " + version + " will be asked to update." : "Saved. Nobody is asked to update.");
+      minVersion = { ios: version, android: android, message: message };
+      var asked = [];
+      if (version) asked.push("iPhone below " + version);
+      if (android) asked.push("Android below " + android);
+      save("min_version", minVersion, asked.length ? "Saved. Asked to update: " + asked.join(", ") + "." : "Saved. Nobody is asked to update.");
     };
   }
 
@@ -147,11 +154,11 @@
         error = (res.data && res.data.error) || "Could not load app switches.";
       } else {
         imports = {};
-        minVersion = { ios: "", message: "" };
+        minVersion = { ios: "", android: "", message: "" };
         ((res.data && res.data.rows) || []).forEach(function (row) {
           if (row.key === "imports" && row.value && typeof row.value === "object") imports = row.value;
           if (row.key === "min_version" && row.value && typeof row.value === "object") {
-            minVersion = { ios: String(row.value.ios || ""), message: String(row.value.message || "") };
+            minVersion = { ios: String(row.value.ios || ""), android: String(row.value.android || ""), message: String(row.value.message || "") };
           }
         });
       }
