@@ -35,6 +35,7 @@
     account: "Account",
     purchase: "Purchase",
     crash: "Crash",
+    location: "Location setting",
     mapbox_usage: "Mapbox requests"
   };
 

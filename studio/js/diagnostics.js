@@ -31,6 +31,7 @@
     account: "Account",
     purchase: "Purchase",
     crash: "Crash",
+    location: "Location setting",
     mapbox_usage: "Mapbox requests"
   };
 
@@ -81,6 +82,9 @@
     apiError: "Mapbox returned an error",
     missingToken: "Mapbox token missing",
     invalidInput: "Route request was invalid",
+    location_off: "Location is turned off for the app",
+    location_restricted: "Location is restricted on the phone",
+    location_not_precise: "Precise Location is turned off",
     left: "Left the route",
     rejoined: "Back on route",
     arrived: "Arrived",

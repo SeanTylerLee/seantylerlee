@@ -414,6 +414,66 @@
 
   window.STLPermitPathReplies = { refresh: loadReplies };
 
+  // Find a phone by the start of its install id, or by part of its signed-in email.
+  var phoneSearchTimer = 0;
+  var phoneSearchSeq = 0;
+
+  function openPhone(id) {
+    if (id && window.STLInstallProfile && window.STLInstallProfile.open) window.STLInstallProfile.open(id);
+  }
+
+  function runPhoneSearch(text) {
+    var host = el("phone-results");
+    if (!host) return;
+    var q = trim(text);
+    if (q.length < 3) {
+      host.innerHTML = "";
+      return;
+    }
+    if (!window.STLLocalApi || !window.STLLocalApi.available || !window.STLLocalApi.available()) return;
+    var seq = ++phoneSearchSeq;
+    host.innerHTML = '<span class="ip-meta">Searching…</span>';
+    window.STLLocalApi.get("/api/permitpath-install-search?q=" + encodeURIComponent(q)).then(function (res) {
+      if (seq !== phoneSearchSeq) return;
+      var rows = (res.ok && res.data && res.data.rows) || [];
+      if (!rows.length) {
+        // A full id that has not sent analytics can still have diagnostics or messages.
+        host.innerHTML = q.length >= 30 && q.indexOf("@") < 0
+          ? '<button type="button" class="btn" data-find-phone="' + esc(q) + '">Open ' + esc(q.slice(0, 8)) + " anyway</button>"
+          : '<span class="ip-meta">No phone found.</span>';
+      } else {
+        host.innerHTML = rows.map(function (row) {
+          var id = String(row.install_id || "");
+          return '<button type="button" class="btn" data-find-phone="' + esc(id) + '">' +
+            "<strong>" + esc(id.slice(0, 8)) + "</strong> · " + (row.platform === "android" ? "Android" : "iPhone") +
+            (row.app_version ? " · " + esc(row.app_version) : "") +
+            (row.user_email ? " · " + esc(row.user_email) : " · guest") +
+            (row.is_subscribed ? " · paid" : "") + "</button>";
+        }).join("");
+      }
+      host.querySelectorAll("[data-find-phone]").forEach(function (btn) {
+        btn.onclick = function () { openPhone(btn.getAttribute("data-find-phone") || ""); };
+      });
+    }).catch(function () {
+      if (seq === phoneSearchSeq) host.innerHTML = '<span class="ip-meta">Search did not work. Try again.</span>';
+    });
+  }
+
+  function bindPhoneSearch() {
+    var input = el("phone-search");
+    if (!input) return;
+    input.oninput = function () {
+      window.clearTimeout(phoneSearchTimer);
+      var value = input.value;
+      phoneSearchTimer = window.setTimeout(function () { runPhoneSearch(value); }, 300);
+    };
+    input.onkeydown = function (event) {
+      if (event.key !== "Enter") return;
+      window.clearTimeout(phoneSearchTimer);
+      runPhoneSearch(input.value);
+    };
+  }
+
   function errorMessage(err) {
     var msg = (err && err.message) || String(err || "Request failed.");
     if (/permitpath_|service_role|keys missing|permitpath_supabase/i.test(msg)) return KEYS_HINT;
@@ -457,6 +517,10 @@
           '<button type="button" class="ops-pill" data-tab="fleet">Fleet Management</button>' +
           (window.STLAppPanels ? window.STLAppPanels.pills("permitpath") : "") +
           '<button type="button" class="btn btn-ghost" data-el="refresh" style="margin-left:auto">Refresh</button>' +
+        "</div>" +
+        '<div class="pp-find">' +
+          '<input type="search" data-el="phone-search" placeholder="Find a phone: install ID or email" autocomplete="off" spellcheck="false" />' +
+          '<div class="pp-find-results" data-el="phone-results"></div>' +
         "</div>" +
         '<div class="pp-replies" data-el="replies"></div>' +
         '<div class="pp-admin-subtabs" data-el="account-subtabs" hidden>' +
@@ -1375,6 +1439,7 @@
       root.innerHTML = shell();
       hideSave();
       bindShell();
+      bindPhoneSearch();
       render();
       load(false);
       loadReplies();

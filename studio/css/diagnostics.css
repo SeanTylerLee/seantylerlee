@@ -677,3 +677,28 @@
   gap: 6px;
   margin: 6px 0 12px;
 }
+
+/* Find a phone (top of Permit Path Admin) */
+
+.pp-find {
+  margin: 0 0 12px;
+}
+
+.pp-find input {
+  width: min(420px, 100%);
+  height: var(--field-h);
+  padding: 0 var(--field-pad-x);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-field);
+  font: inherit;
+  font-size: 13px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.pp-find-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
