@@ -133,33 +133,50 @@
 
   function noticesHtml() {
     var notices = (data && data.notices) || [];
-    var html = '<section class="ip-section"><h3>Private notices</h3>' +
-      '<p class="ip-hint">Only this phone gets these. The message opens full screen the next time they open the app, and they tap Clear to dismiss it. Works on app versions that include private notices.</p>' +
-      '<div class="ip-compose">' +
-        '<input type="text" data-ip="subject" maxlength="140" placeholder="Subject" value="' + esc(draftSubject) + '" />' +
-        '<textarea data-ip="message" rows="4" maxlength="4000" placeholder="Message to this user">' + esc(draftMessage) + "</textarea>" +
+    var replies = (data && data.replies) || [];
+    // One conversation, oldest first: what Studio sent and what the user answered.
+    var thread = notices.map(function (n) { return { mine: true, at: n.created_at, row: n }; })
+      .concat(replies.map(function (r) { return { mine: false, at: r.created_at, row: r }; }))
+      .sort(function (a, b) { return new Date(a.at).getTime() - new Date(b.at).getTime(); });
+    var html = '<section class="ip-section"><h3>Messages with this user</h3>' +
+      '<p class="ip-hint">Only this phone gets these. Your message opens full screen the next time they open the app. They can tap Clear or Reply, and their replies show here. Works on app versions that include private notices.</p>';
+    if (!thread.length) {
+      html += '<p class="ip-empty">No messages with this phone yet.</p>';
+    } else {
+      html += '<div class="ip-thread">';
+      thread.forEach(function (item) {
+        if (item.mine) {
+          var n = item.row;
+          var status = n.cleared_at
+            ? "Cleared " + when(n.cleared_at)
+            : n.seen_at ? "Opened " + when(n.seen_at) + ", not cleared yet" : "Not opened yet";
+          html += '<div class="ip-bubble is-mine">' +
+            '<div class="ip-bubble-top"><strong>You</strong><span class="ip-meta">' + esc(when(n.created_at)) + "</span></div>" +
+            '<div class="ip-bubble-subject">' + esc(n.subject) + "</div>" +
+            '<div class="ip-message">' + esc(n.message) + "</div>" +
+            '<div class="ip-bubble-foot"><span class="' + (n.cleared_at ? "ip-ok" : "ip-meta") + '">' + esc(status) + "</span>" +
+              '<button type="button" class="ip-link" data-ip-delete="' + esc(n.id) + '">Delete</button></div>' +
+            "</div>";
+        } else {
+          var r = item.row;
+          html += '<div class="ip-bubble is-theirs' + (r.read_at ? "" : " is-new") + '">' +
+            '<div class="ip-bubble-top"><strong>User</strong><span class="ip-meta">' + esc(when(r.created_at)) + "</span>" +
+              (r.read_at ? "" : '<span class="ip-new">New</span>') + "</div>" +
+            '<div class="ip-message">' + esc(r.message) + "</div>" +
+            "</div>";
+        }
+      });
+      html += "</div>";
+    }
+    html += '<div class="ip-compose">' +
+        '<input type="text" data-ip="subject" maxlength="140" placeholder="Subject (optional)" value="' + esc(draftSubject) + '" />' +
+        '<textarea data-ip="message" rows="4" maxlength="4000" placeholder="' + (thread.length ? "Write back to this user" : "Message to this user") + '">' + esc(draftMessage) + "</textarea>" +
         '<div class="ip-compose-row">' +
           '<button type="button" class="btn btn-primary" data-ip="send"' + (sending ? " disabled" : "") + ">" + (sending ? "Sending…" : "Send to this phone only") + "</button>" +
           (sendError ? '<span class="ip-bad">' + esc(sendError) + "</span>" : "") +
           (sentNote ? '<span class="ip-ok">' + esc(sentNote) + "</span>" : "") +
         "</div>" +
       "</div>";
-    if (!notices.length) {
-      html += '<p class="ip-empty">No private notices sent to this phone.</p>';
-    } else {
-      notices.forEach(function (n) {
-        var status = n.cleared_at
-          ? "Cleared " + when(n.cleared_at)
-          : n.seen_at ? "Opened " + when(n.seen_at) + ", not cleared yet" : "Not opened yet";
-        html += '<div class="ip-row">' +
-          '<div class="ip-row-top"><strong>' + esc(n.subject) + "</strong>" +
-            '<span class="ip-meta">Sent ' + esc(when(n.created_at)) + "</span>" +
-            '<span class="' + (n.cleared_at ? "ip-ok" : "ip-meta") + '">' + esc(status) + "</span>" +
-            '<button type="button" class="ip-link" data-ip-delete="' + esc(n.id) + '">Delete</button></div>' +
-          '<div class="ip-message">' + esc(n.message) + "</div>" +
-          "</div>";
-      });
-    }
     return html + "</section>";
   }
 
@@ -285,7 +302,7 @@
       btn.onclick = function () {
         var id = btn.getAttribute("data-ip-delete") || "";
         if (!id) return;
-        if (!window.confirm("Delete this private notice? If the user has not opened it yet, they will never see it.")) return;
+        if (!window.confirm("Delete this message? If the user has not opened it yet, they will never see it.")) return;
         deleteNotice(id);
       };
     });
@@ -298,12 +315,12 @@
     var message = draftMessage.trim();
     sendError = "";
     sentNote = "";
-    if (!subject || !message) {
-      sendError = "Add a subject and a message.";
+    if (!message) {
+      sendError = "Write a message.";
       render();
       return;
     }
-    if (!window.confirm("Send this notice to phone " + shortId(installId) + " only?\n\n" + subject)) return;
+    if (!window.confirm("Send this message to phone " + shortId(installId) + " only?\n\n" + (subject || message.slice(0, 120)))) return;
     sending = true;
     render();
     client.post("/api/permitpath-install/notice", { install_id: installId, subject: subject, message: message }).then(function (res) {
@@ -364,6 +381,7 @@
       } else {
         data = res.data || {};
         error = "";
+        if (window.STLPermitPathReplies && window.STLPermitPathReplies.refresh) window.STLPermitPathReplies.refresh();
       }
       render();
     }).catch(function (err) {

@@ -502,3 +502,98 @@
   color: var(--ok);
   font-weight: 600;
 }
+
+/* Conversation with one phone */
+
+.ip-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ip-bubble {
+  max-width: 86%;
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+}
+
+.ip-bubble.is-mine {
+  align-self: flex-end;
+  background: rgba(26, 112, 235, 0.08);
+  border-color: rgba(26, 112, 235, 0.25);
+}
+
+.ip-bubble.is-theirs {
+  align-self: flex-start;
+  background: #f7f8fb;
+}
+
+.ip-bubble.is-new {
+  border-color: var(--success);
+  box-shadow: 0 0 0 2px rgba(56, 179, 117, 0.18);
+}
+
+.ip-bubble-top,
+.ip-bubble-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.ip-bubble-foot {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.ip-bubble-subject {
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+.ip-new {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--success);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* New replies strip at the top of Permit Path Admin */
+
+.pp-replies {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.pp-reply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--success);
+  background: rgba(56, 179, 117, 0.08);
+  border-radius: 12px;
+  padding: 9px 13px;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pp-reply strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.pp-reply span {
+  color: #3b4257;
+  flex: 1;
+  min-width: 140px;
+}

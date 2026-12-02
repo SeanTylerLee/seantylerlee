@@ -369,6 +369,51 @@
     }
     return (deletedAccounts || []).slice();
   }
+  // Replies users sent to private notices that have not been opened yet. Each one opens
+  // that phone's profile, where the whole conversation is.
+  var unreadReplies = [];
+
+  function renderReplies() {
+    var host = el("replies");
+    if (!host) return;
+    if (!unreadReplies.length) {
+      host.innerHTML = "";
+      return;
+    }
+    var seen = {};
+    var html = "";
+    unreadReplies.forEach(function (row) {
+      var id = String(row.install_id || "");
+      if (!id || seen[id]) return;
+      seen[id] = true;
+      var count = unreadReplies.filter(function (r) { return r.install_id === id; }).length;
+      var text = String(row.message || "");
+      if (text.length > 140) text = text.slice(0, 140) + "…";
+      html += '<button type="button" class="pp-reply" data-reply-install="' + esc(id) + '">' +
+        "<b>" + (count > 1 ? count + " new replies" : "New reply") + "</b>" +
+        "<strong>" + esc(id.slice(0, 8)) + "</strong>" +
+        "<span>" + esc(text) + "</span>" +
+        "<b>Open</b></button>";
+    });
+    host.innerHTML = html;
+    host.querySelectorAll("[data-reply-install]").forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute("data-reply-install") || "";
+        if (id && window.STLInstallProfile && window.STLInstallProfile.open) window.STLInstallProfile.open(id);
+      };
+    });
+  }
+
+  function loadReplies() {
+    if (!window.STLLocalApi || !window.STLLocalApi.available || !window.STLLocalApi.available()) return;
+    window.STLLocalApi.get("/api/permitpath-replies").then(function (res) {
+      unreadReplies = (res.ok && res.data && res.data.rows) || [];
+      renderReplies();
+    }).catch(function () {});
+  }
+
+  window.STLPermitPathReplies = { refresh: loadReplies };
+
   function errorMessage(err) {
     var msg = (err && err.message) || String(err || "Request failed.");
     if (/permitpath_|service_role|keys missing|permitpath_supabase/i.test(msg)) return KEYS_HINT;
@@ -411,6 +456,7 @@
           (window.STLAppPanels ? window.STLAppPanels.pills("permitpath") : "") +
           '<button type="button" class="btn btn-ghost" data-el="refresh" style="margin-left:auto">Refresh</button>' +
         "</div>" +
+        '<div class="pp-replies" data-el="replies"></div>' +
         '<div class="pp-admin-subtabs" data-el="account-subtabs" hidden>' +
           '<button type="button" class="ops-pill" data-subtab="overview">Overview</button>' +
           '<button type="button" class="ops-pill" data-subtab="users">Users</button>' +
@@ -1127,6 +1173,7 @@
     var refresh = el("refresh");
     if (refresh) {
       refresh.addEventListener("click", function () {
+        loadReplies();
         if (tab === "direct" && window.STLDirectAnalytics && window.STLDirectAnalytics.shown) {
           window.STLDirectAnalytics.shown();
           return;
@@ -1283,8 +1330,10 @@
       bindShell();
       render();
       load(false);
+      loadReplies();
     },
     shown: function () {
+      loadReplies();
       if (isStudioTab(tab)) {
         var body = el("body");
         if (body && window.STLAppPanels) window.STLAppPanels.mount(body, db, "permitpath", tab);
