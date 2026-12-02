@@ -597,3 +597,83 @@
   flex: 1;
   min-width: 140px;
 }
+
+/* App switches */
+
+.sw {
+  padding: 4px 0 24px;
+  max-width: 820px;
+}
+
+.sw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 7px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.sw-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 230px;
+  font-size: 13px;
+}
+
+.sw-toggle span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sw-message,
+.sw-version {
+  flex: 1;
+  min-width: 200px;
+  height: var(--field-h);
+  padding: 0 var(--field-pad-x);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-field);
+  font: inherit;
+  font-size: 13px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.sw-version {
+  flex: 0 0 160px;
+  min-width: 120px;
+}
+
+.sw-message:disabled {
+  background: #f1f1f1;
+  color: var(--muted);
+}
+
+.ip-note {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-field);
+  font: inherit;
+  font-size: 13px;
+  background: #fff;
+  color: var(--ink);
+}
+
+.ip-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--chip);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pp-phones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 12px;
+}

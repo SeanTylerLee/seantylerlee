@@ -16,6 +16,10 @@
   var sentNote = "";
   var draftSubject = "";
   var draftMessage = "";
+  // Studio's own database (for the private note kept with each phone). Set by Permit Path Admin.
+  var studioDb = null;
+  var note = "";
+  var noteSaved = "";
 
   var STATES = [
     ["tx", "Texas"], ["wy", "Wyoming"], ["nd", "North Dakota"], ["co", "Colorado"],
@@ -159,10 +163,21 @@
             "</div>";
         } else {
           var r = item.row;
+          var tag = r.kind === "problem_report" ? "Problem report" : r.kind === "support" ? "Support message" : "";
+          var ctx = r.context && typeof r.context === "object" ? r.context : {};
+          var ctxBits = [];
+          if (ctx.state) ctxBits.push(String(ctx.state).toUpperCase());
+          if (ctx.source) ctxBits.push(ctx.source === "qr" ? "QR scan" : "PDF upload");
+          if (ctx.reason) ctxBits.push("Reason: " + ctx.reason);
+          if (ctx.app_version) ctxBits.push("App " + ctx.app_version);
           html += '<div class="ip-bubble is-theirs' + (r.read_at ? "" : " is-new") + '">' +
-            '<div class="ip-bubble-top"><strong>User</strong><span class="ip-meta">' + esc(when(r.created_at)) + "</span>" +
+            '<div class="ip-bubble-top"><strong>User</strong>' +
+              (tag ? '<span class="ip-tag">' + tag + "</span>" : "") +
+              '<span class="ip-meta">' + esc(when(r.created_at)) + "</span>" +
               (r.read_at ? "" : '<span class="ip-new">New</span>') + "</div>" +
             '<div class="ip-message">' + esc(r.message) + "</div>" +
+            (r.email ? '<div class="ip-meta">Reply-to email: ' + esc(r.email) + "</div>" : "") +
+            (ctxBits.length ? '<div class="ip-meta">' + esc(ctxBits.join(" · ")) + "</div>" : "") +
             "</div>";
         }
       });
@@ -178,6 +193,44 @@
         "</div>" +
       "</div>";
     return html + "</section>";
+  }
+
+  function noteHtml() {
+    var html = '<section class="ip-section"><h3>My note about this phone</h3>';
+    if (!studioDb) {
+      return html + '<p class="ip-empty">Notes are available when this is opened from Permit Path Admin.</p></section>';
+    }
+    html += '<p class="ip-hint">Only you see this. It is the same note shown on this phone\'s card in Direct App Analytics.</p>' +
+      '<textarea class="ip-note" data-ip="note" rows="3" maxlength="500" placeholder="For example: called 12/3 about a Kentucky permit">' + esc(note) + "</textarea>" +
+      '<div class="ip-compose-row"><button type="button" class="btn" data-ip="save-note">Save note</button>' +
+        (noteSaved ? '<span class="ip-ok">' + esc(noteSaved) + "</span>" : "") + "</div>";
+    return html + "</section>";
+  }
+
+  function loadNote() {
+    note = "";
+    noteSaved = "";
+    if (!studioDb || !installId) return;
+    var wanted = installId;
+    studioDb.from("direct_app_watch").select("note").eq("install_id", installId).limit(1).then(function (res) {
+      if (wanted !== installId || res.error) return;
+      note = res.data && res.data[0] ? String(res.data[0].note || "") : "";
+      render();
+    });
+  }
+
+  function saveNote(text) {
+    if (!studioDb || !installId) return;
+    var wanted = installId;
+    var value = String(text || "").slice(0, 500);
+    studioDb.from("direct_app_watch")
+      .upsert({ install_id: installId, note: value, updated_at: new Date().toISOString() }, { onConflict: "user_id,install_id" })
+      .then(function (res) {
+        if (wanted !== installId) return;
+        note = value;
+        noteSaved = res.error ? "Could not save the note." : "Saved.";
+        render();
+      });
   }
 
   function diagnosticsHtml() {
@@ -273,7 +326,7 @@
       card.innerHTML = '<div class="ip-head"><div><p class="ip-kicker">Phone</p><h2>' + esc(shortId(installId)) +
         '</h2></div><button type="button" class="btn btn-ghost" data-ip="close">Close</button></div><p class="ip-bad">' + esc(error) + "</p>";
     } else {
-      card.innerHTML = headerHtml() + noticesHtml() + activityHtml() + diagnosticsHtml() + recordsHtml();
+      card.innerHTML = headerHtml() + noticesHtml() + noteHtml() + activityHtml() + diagnosticsHtml() + recordsHtml();
     }
     bind(card);
   }
@@ -298,6 +351,10 @@
     if (message) message.oninput = function () { draftMessage = message.value; };
     var send = card.querySelector('[data-ip="send"]');
     if (send) send.onclick = sendNotice;
+    var noteBox = card.querySelector('[data-ip="note"]');
+    if (noteBox) noteBox.oninput = function () { note = noteBox.value; noteSaved = ""; };
+    var saveNoteBtn = card.querySelector('[data-ip="save-note"]');
+    if (saveNoteBtn && noteBox) saveNoteBtn.onclick = function () { saveNote(noteBox.value); };
     card.querySelectorAll("[data-ip-delete]").forEach(function (btn) {
       btn.onclick = function () {
         var id = btn.getAttribute("data-ip-delete") || "";
@@ -422,7 +479,12 @@
     document.body.appendChild(overlay);
     document.addEventListener("keydown", onKey);
     load(false);
+    loadNote();
   }
 
-  window.STLInstallProfile = { open: open, close: close };
+  window.STLInstallProfile = {
+    open: open,
+    close: close,
+    setDb: function (client) { studioDb = client || null; }
+  };
 })();

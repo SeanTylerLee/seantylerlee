@@ -472,6 +472,11 @@
       : '<button class="btn btn-ghost" type="button" data-el="make-ticket">Turn into ticket</button>';
     if (info.method === "phone") html += callLink + emailLink + addList + ticketBtn;
     else html += emailLink + addList + ticketBtn + callLink;
+    // Sent from inside the Permit Path app: open that phone's profile (history, diagnostics, messages).
+    var installId = String(asObject(row && row.payload).install_id || "");
+    if (installId.length >= 8) {
+      html += '<button class="btn btn-ghost" type="button" data-el="open-phone" data-install="' + esc(installId) + '">Open phone profile</button>';
+    }
     return html;
   }
 
@@ -924,6 +929,13 @@
       var row = selected();
       if (row && row.billing_id) openInBilling(row.billing_id);
     };
+    var openPhone = el("open-phone");
+    if (openPhone) {
+      openPhone.onclick = function () {
+        var id = openPhone.getAttribute("data-install") || "";
+        if (id && window.STLInstallProfile && window.STLInstallProfile.open) window.STLInstallProfile.open(id);
+      };
+    }
     var openFleet = el("open-fleet");
     if (openFleet) openFleet.onclick = function () { openFleetMessage(selected()); };
     var saveAllBtn = el("save-all");

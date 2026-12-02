@@ -434,6 +434,7 @@
     if (panel === "direct" && window.STLDirectAnalytics && window.STLDirectAnalytics.unmount) window.STLDirectAnalytics.unmount();
     if (panel === "fleet" && window.STLFleetManagement && window.STLFleetManagement.unmount) window.STLFleetManagement.unmount();
     if (panel === "diagnostics" && window.STLDiagnostics && window.STLDiagnostics.unmount) window.STLDiagnostics.unmount();
+    if (panel === "switches" && window.STLAppSwitches && window.STLAppSwitches.unmount) window.STLAppSwitches.unmount();
     if (panel && window.STLAppPanels && window.STLAppPanels.isPane(panel)) window.STLAppPanels.unmount(body);
     body.removeAttribute("data-panel");
     body.removeAttribute("data-direct");
@@ -451,6 +452,7 @@
         '<div class="ops-filters pp-admin-tabs">' +
           '<button type="button" class="ops-pill" data-tab="direct">Direct App Analytics</button>' +
           '<button type="button" class="ops-pill" data-tab="diagnostics">Diagnostics</button>' +
+          '<button type="button" class="ops-pill" data-tab="switches">App switches</button>' +
           '<button type="button" class="ops-pill" data-tab="accounts">Account holders overview</button>' +
           '<button type="button" class="ops-pill" data-tab="fleet">Fleet Management</button>' +
           (window.STLAppPanels ? window.STLAppPanels.pills("permitpath") : "") +
@@ -491,7 +493,7 @@
 
   function syncTabPills() {
     if (!root) return;
-    var onAccounts = isAccountsTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics";
+    var onAccounts = isAccountsTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics" && tab !== "switches";
     root.querySelectorAll(".pp-admin-tabs [data-tab]").forEach(function (btn) {
       var name = btn.getAttribute("data-tab");
       var active = name === tab || (name === "accounts" && onAccounts);
@@ -541,11 +543,40 @@
         trim(profile.full_name) || trim(profile.email) || "User details";
     }
     body.innerHTML = drawerHtml(profile);
+    loadDrawerPhones(profile);
     drawer.hidden = false;
     drawer.setAttribute("aria-hidden", "false");
     if (backdrop) backdrop.hidden = false;
     bindDrawer();
     renderBodyOnly();
+  }
+
+  // Every phone (install id) this account's email has been signed in on. Each opens the phone's profile.
+  function loadDrawerPhones(profile) {
+    var email = trim(profile && profile.email);
+    if (!email || !window.STLLocalApi || !window.STLLocalApi.available || !window.STLLocalApi.available()) return;
+    var key = profileListKey(profile);
+    window.STLLocalApi.get("/api/permitpath-installs-by-email?email=" + encodeURIComponent(email)).then(function (res) {
+      var host = el("drawer-phones");
+      if (!host || selectedKey !== key) return;
+      var rows = (res.ok && res.data && res.data.rows) || [];
+      if (!rows.length) {
+        host.innerHTML = '<span class="ip-meta">No phone has reported while signed in to this account.</span>';
+        return;
+      }
+      host.innerHTML = rows.map(function (row) {
+        var id = String(row.install_id || "");
+        return '<button type="button" class="btn" data-drawer-phone="' + esc(id) + '">' +
+          esc(id.slice(0, 8)) + " · " + (row.platform === "android" ? "Android" : "iPhone") +
+          (row.app_version ? " · " + esc(row.app_version) : "") + "</button>";
+      }).join("");
+      host.querySelectorAll("[data-drawer-phone]").forEach(function (btn) {
+        btn.onclick = function () {
+          var id = btn.getAttribute("data-drawer-phone") || "";
+          if (id && window.STLInstallProfile && window.STLInstallProfile.open) window.STLInstallProfile.open(id);
+        };
+      });
+    }).catch(function () {});
   }
 
   function closeDrawer() {
@@ -599,6 +630,9 @@
     html += '<span class="pp-admin-drawer-plan">' + esc(planLabel(profile.subscription_product_id)) + " · " + esc(renewLine(profile)) + "</span></div>";
     if (trim(profile.email)) {
       html += '<button type="button" class="btn btn-ghost" data-el="copy-email">Copy email</button>';
+    }
+    if (trim(profile.email)) {
+      html += '<h4>Phones this account has used</h4><div class="pp-phones" data-el="drawer-phones"><span class="ip-meta">Looking…</span></div>';
     }
     html += '<div class="pp-admin-detail-grid">';
     html += detailCell("Email", trim(profile.email) || "—");
@@ -1025,7 +1059,7 @@
   function renderBodyOnly() {
     var body = el("body");
     if (!body) return;
-    if (loading && !profiles.length && !deletedAccounts.length && !isStudioTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics") {
+    if (loading && !profiles.length && !deletedAccounts.length && !isStudioTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics" && tab !== "switches") {
       body.innerHTML = '<div class="ops-empty">Loading Permit Path accounts…</div>';
       return;
     }
@@ -1036,6 +1070,14 @@
         body.setAttribute("data-panel", tab);
         body.classList.add("is-studio");
         window.STLAppPanels.mount(body, db, "permitpath", tab);
+      }
+      return;
+    }
+    if (tab === "switches") {
+      if (body.getAttribute("data-panel") !== "switches" && window.STLAppSwitches) {
+        releaseBody(body);
+        body.setAttribute("data-panel", "switches");
+        window.STLAppSwitches.mount(body);
       }
       return;
     }
@@ -1176,6 +1218,10 @@
         loadReplies();
         if (tab === "direct" && window.STLDirectAnalytics && window.STLDirectAnalytics.shown) {
           window.STLDirectAnalytics.shown();
+          return;
+        }
+        if (tab === "switches" && window.STLAppSwitches && window.STLAppSwitches.shown) {
+          window.STLAppSwitches.shown();
           return;
         }
         if (tab === "diagnostics" && window.STLDiagnostics && window.STLDiagnostics.shown) {
@@ -1323,6 +1369,7 @@
     mount: function (host, client) {
       root = host;
       db = client || null;
+      if (window.STLInstallProfile && window.STLInstallProfile.setDb) window.STLInstallProfile.setDb(db);
       var panel = host && host.closest ? host.closest(".panel") : null;
       if (panel) panel.classList.add("ops-wide");
       root.innerHTML = shell();
@@ -1370,6 +1417,7 @@
       if (window.STLDirectAnalytics && window.STLDirectAnalytics.unmount) window.STLDirectAnalytics.unmount();
       if (window.STLFleetManagement && window.STLFleetManagement.unmount) window.STLFleetManagement.unmount();
       if (window.STLDiagnostics && window.STLDiagnostics.unmount) window.STLDiagnostics.unmount();
+      if (window.STLAppSwitches && window.STLAppSwitches.unmount) window.STLAppSwitches.unmount();
       var panel = root && root.closest ? root.closest(".panel") : null;
       if (panel) panel.classList.remove("ops-wide");
       root = null;
