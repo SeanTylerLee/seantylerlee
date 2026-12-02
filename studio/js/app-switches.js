@@ -19,6 +19,9 @@
 
   var imports = {};
   var minVersion = { ios: "", android: "", message: "" };
+  var requiredVersion = { ios: "", android: "", message: "" };
+  var ratingOn = true;
+  var DEFAULT_REQUIRED = "An update is required to use Permit Path.";
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -65,10 +68,28 @@
         '<input type="text" class="sw-message" data-sw="min-message" maxlength="240" placeholder="A newer version of Permit Path is available with important fixes." value="' + esc(minVersion.message || "") + '" /></div>' +
       '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-min"' + (saving ? " disabled" : "") + ">Save update message</button></div>" +
       "</section>";
+    html += '<section class="ip-section"><h3>Require an update</h3>' +
+      '<p class="ip-hint">Phones on a version lower than this cannot use the app. They see your message, the version they must update to, and an Update button, and nothing else until they update. A driver who is navigating is not interrupted; the screen appears when the drive ends. Only set a version that is already live in the store, or people will be locked out with nothing to update to. Leave the version empty to turn this off.</p>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Lowest iPhone version allowed</strong></label>' +
+        '<input type="text" class="sw-version" data-sw="req-ios" maxlength="20" placeholder="empty = off" value="' + esc(requiredVersion.ios || "") + '" /></div>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Lowest Android version allowed</strong></label>' +
+        '<input type="text" class="sw-version" data-sw="req-android" maxlength="20" placeholder="empty = off" value="' + esc(requiredVersion.android || "") + '" /></div>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Message</strong></label>' +
+        '<input type="text" class="sw-message" data-sw="req-message" maxlength="240" placeholder="' + esc(DEFAULT_REQUIRED) + '" value="' + esc(requiredVersion.message || "") + '" /></div>' +
+      '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-req"' + (saving ? " disabled" : "") + ">Save required version</button></div>" +
+      "</section>";
+
+    html += '<section class="ip-section"><h3>Rating prompt</h3>' +
+      '<p class="ip-hint">The app asks for a star rating after a driver ends navigation or saves a route. Turn this off to stop asking, for example during a week with known problems.</p>' +
+      '<div class="sw-row"><label class="sw-toggle"><input type="checkbox" data-sw="rating"' + (ratingOn ? " checked" : "") + " /> " +
+        "<strong>Ask for ratings</strong><span>" + (ratingOn ? "On" : "Off") + "</span></label></div>" +
+      '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-rating"' + (saving ? " disabled" : "") + ">Save rating prompt</button></div>" +
+      "</section>";
     if (saved) html += '<p class="ip-ok">' + esc(saved) + "</p>";
     html += '<p class="ip-hint">Only app versions that include switches follow these. Versions released before that ignore them.</p></div>';
     root.innerHTML = html;
     bind();
+    bindMore();
   }
 
   function readImports() {
@@ -118,6 +139,42 @@
     };
   }
 
+  function bindMore() {
+    var saveReq = root.querySelector('[data-sw="save-req"]');
+    if (saveReq) saveReq.onclick = function () {
+      var ios = root.querySelector('[data-sw="req-ios"]').value.trim();
+      var android = root.querySelector('[data-sw="req-android"]').value.trim();
+      var message = root.querySelector('[data-sw="req-message"]').value.trim();
+      var shape = /^\d+(\.\d+){0,3}$/;
+      if ((ios && !shape.test(ios)) || (android && !shape.test(android))) {
+        error = "Write the version like 5.2.0.";
+        render();
+        return;
+      }
+      var locked = [];
+      if (ios) locked.push("iPhone below " + ios);
+      if (android) locked.push("Android below " + android);
+      var question = locked.length
+        ? "Lock out " + locked.join(" and ") + " until they update?\n\nThose users will not be able to use Permit Path at all. Only continue if that version is already live in the store."
+        : "Turn the required update off? Every version will be able to use the app.";
+      if (!window.confirm(question)) return;
+      requiredVersion = { ios: ios, android: android, message: message };
+      save("required_version", requiredVersion, locked.length ? "Saved. Must update: " + locked.join(", ") + "." : "Saved. No update is required.");
+    };
+    var rating = root.querySelector('[data-sw="rating"]');
+    if (rating) rating.onchange = function () {
+      ratingOn = rating.checked;
+      saved = "";
+      render();
+    };
+    var saveRating = root.querySelector('[data-sw="save-rating"]');
+    if (saveRating) saveRating.onclick = function () {
+      var box = root.querySelector('[data-sw="rating"]');
+      ratingOn = box ? box.checked : true;
+      save("rating_prompt", { enabled: ratingOn }, ratingOn ? "Saved. The app asks for ratings." : "Saved. The app will not ask for ratings.");
+    };
+  }
+
   function save(key, value, note) {
     var client = api();
     if (!client || saving) return;
@@ -155,8 +212,16 @@
       } else {
         imports = {};
         minVersion = { ios: "", android: "", message: "" };
+        requiredVersion = { ios: "", android: "", message: "" };
+        ratingOn = true;
         ((res.data && res.data.rows) || []).forEach(function (row) {
           if (row.key === "imports" && row.value && typeof row.value === "object") imports = row.value;
+          if (row.key === "required_version" && row.value && typeof row.value === "object") {
+            requiredVersion = { ios: String(row.value.ios || ""), android: String(row.value.android || ""), message: String(row.value.message || "") };
+          }
+          if (row.key === "rating_prompt" && row.value && typeof row.value === "object") {
+            ratingOn = row.value.enabled !== false;
+          }
           if (row.key === "min_version" && row.value && typeof row.value === "object") {
             minVersion = { ios: String(row.value.ios || ""), android: String(row.value.android || ""), message: String(row.value.message || "") };
           }
