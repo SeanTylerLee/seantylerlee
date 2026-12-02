@@ -388,6 +388,7 @@
     var panel = body.getAttribute("data-panel");
     if (panel === "direct" && window.STLDirectAnalytics && window.STLDirectAnalytics.unmount) window.STLDirectAnalytics.unmount();
     if (panel === "fleet" && window.STLFleetManagement && window.STLFleetManagement.unmount) window.STLFleetManagement.unmount();
+    if (panel === "diagnostics" && window.STLDiagnostics && window.STLDiagnostics.unmount) window.STLDiagnostics.unmount();
     if (panel && window.STLAppPanels && window.STLAppPanels.isPane(panel)) window.STLAppPanels.unmount(body);
     body.removeAttribute("data-panel");
     body.removeAttribute("data-direct");
@@ -404,6 +405,7 @@
         '<p class="status ops-banner" data-el="banner"></p>' +
         '<div class="ops-filters pp-admin-tabs">' +
           '<button type="button" class="ops-pill" data-tab="direct">Direct App Analytics</button>' +
+          '<button type="button" class="ops-pill" data-tab="diagnostics">Diagnostics</button>' +
           '<button type="button" class="ops-pill" data-tab="accounts">Account holders overview</button>' +
           '<button type="button" class="ops-pill" data-tab="fleet">Fleet Management</button>' +
           (window.STLAppPanels ? window.STLAppPanels.pills("permitpath") : "") +
@@ -443,7 +445,7 @@
 
   function syncTabPills() {
     if (!root) return;
-    var onAccounts = isAccountsTab(tab) && tab !== "direct" && tab !== "fleet";
+    var onAccounts = isAccountsTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics";
     root.querySelectorAll(".pp-admin-tabs [data-tab]").forEach(function (btn) {
       var name = btn.getAttribute("data-tab");
       var active = name === tab || (name === "accounts" && onAccounts);
@@ -977,7 +979,7 @@
   function renderBodyOnly() {
     var body = el("body");
     if (!body) return;
-    if (loading && !profiles.length && !deletedAccounts.length && !isStudioTab(tab) && tab !== "direct" && tab !== "fleet") {
+    if (loading && !profiles.length && !deletedAccounts.length && !isStudioTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics") {
       body.innerHTML = '<div class="ops-empty">Loading Permit Path accounts…</div>';
       return;
     }
@@ -988,6 +990,14 @@
         body.setAttribute("data-panel", tab);
         body.classList.add("is-studio");
         window.STLAppPanels.mount(body, db, "permitpath", tab);
+      }
+      return;
+    }
+    if (tab === "diagnostics") {
+      if (body.getAttribute("data-panel") !== "diagnostics" && window.STLDiagnostics) {
+        releaseBody(body);
+        body.setAttribute("data-panel", "diagnostics");
+        window.STLDiagnostics.mount(body);
       }
       return;
     }
@@ -1119,6 +1129,10 @@
       refresh.addEventListener("click", function () {
         if (tab === "direct" && window.STLDirectAnalytics && window.STLDirectAnalytics.shown) {
           window.STLDirectAnalytics.shown();
+          return;
+        }
+        if (tab === "diagnostics" && window.STLDiagnostics && window.STLDiagnostics.shown) {
+          window.STLDiagnostics.shown();
           return;
         }
         if (tab === "fleet" && window.STLFleetManagement && window.STLFleetManagement.shown) {
@@ -1306,6 +1320,7 @@
       if (window.STLAppPanels) window.STLAppPanels.unmount(el("body"));
       if (window.STLDirectAnalytics && window.STLDirectAnalytics.unmount) window.STLDirectAnalytics.unmount();
       if (window.STLFleetManagement && window.STLFleetManagement.unmount) window.STLFleetManagement.unmount();
+      if (window.STLDiagnostics && window.STLDiagnostics.unmount) window.STLDiagnostics.unmount();
       var panel = root && root.closest ? root.closest(".panel") : null;
       if (panel) panel.classList.remove("ops-wide");
       root = null;

@@ -1,0 +1,271 @@
+/* Permit Path Admin → Diagnostics */
+
+.diag {
+  padding: 4px 0 24px;
+}
+
+.diag-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+
+.diag-range {
+  display: flex;
+  gap: 6px;
+}
+
+.diag-select {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.diag-select select {
+  height: var(--field-h);
+  padding: 0 var(--field-pad-x);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-field);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  min-width: 110px;
+}
+
+.diag-chip {
+  height: var(--field-h);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.diag-note {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 12px;
+  min-height: 1em;
+}
+
+.diag-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.diag-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--card);
+}
+
+.diag-tile-k {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.diag-tile-v {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.diag-tile.is-bad .diag-tile-v {
+  color: var(--bad);
+}
+
+.diag-tile-s {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.diag-section {
+  margin-bottom: 22px;
+}
+
+.diag-section h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.diag-hint,
+.diag-empty {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+
+.diag-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--card);
+  margin-bottom: 8px;
+}
+
+.diag-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.diag-table th,
+.diag-table td {
+  border: 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  padding: 9px 12px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.diag-table th:first-child,
+.diag-table td:first-child,
+.diag-table .diag-left {
+  text-align: left;
+}
+
+.diag-table thead th {
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.diag-bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.diag-group {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.diag-group.is-open {
+  border-color: var(--accent);
+}
+
+.diag-count {
+  min-width: 38px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(155, 28, 28, 0.1);
+  color: var(--bad);
+  font-weight: 700;
+  font-size: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.diag-group-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.diag-group-meta {
+  color: #6b7388;
+  font-size: 12px;
+  text-align: right;
+}
+
+.diag-rows {
+  margin: -2px 0 12px 16px;
+}
+
+.diag-row {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f8fb;
+  padding: 9px 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.diag-row.is-bad {
+  border-left: 3px solid var(--danger);
+}
+
+.diag-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.diag-when {
+  font-weight: 600;
+}
+
+.diag-meta {
+  color: #6b7388;
+  font-size: 12px;
+}
+
+.diag-detail {
+  margin-top: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #3b4257;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diag-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .diag-group {
+    flex-wrap: wrap;
+  }
+
+  .diag-group-meta {
+    width: 100%;
+    text-align: left;
+  }
+
+  .diag-rows {
+    margin-left: 0;
+  }
+}
