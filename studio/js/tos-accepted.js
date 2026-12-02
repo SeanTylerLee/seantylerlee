@@ -96,11 +96,17 @@
           '<span class="tos-meta">Terms ' + esc(row.terms_version || "—") + "</span>" +
         "</button>" +
         (open
-          ? '<div class="tos-copy"><h3>Highlights</h3><pre>' + esc(row.highlights || "") + "</pre>" +
+          ? '<div class="tos-copy"><p><button type="button" class="btn" data-open-profile="' + esc(row.install_id) + '">Open this phone\'s profile</button></p><h3>Highlights</h3><pre>' + esc(row.highlights || "") + "</pre>" +
             "<h3>Full terms</h3><pre>" + esc(row.terms_text || "") + "</pre></div>"
           : "")
       );
     }).join("");
+    list.querySelectorAll("[data-open-profile]").forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute("data-open-profile") || "";
+        if (id && window.STLInstallProfile && window.STLInstallProfile.open) window.STLInstallProfile.open(id);
+      };
+    });
     list.querySelectorAll(".tos-row").forEach(function (btn) {
       btn.onclick = function () {
         var id = btn.getAttribute("data-id") || "";

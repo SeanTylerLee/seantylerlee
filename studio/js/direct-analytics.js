@@ -400,6 +400,12 @@
         }
       };
     });
+    root.querySelectorAll("[data-open-profile]").forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute("data-open-profile") || "";
+        if (id && window.STLInstallProfile && window.STLInstallProfile.open) window.STLInstallProfile.open(id);
+      };
+    });
     root.querySelectorAll("[data-delete-install]").forEach(function (btn) {
       btn.onclick = function () {
         var id = btn.getAttribute("data-delete-install") || "";
@@ -782,8 +788,9 @@
                 ' aria-pressed="' + (watchFor(id).watching ? "true" : "false") + '" title="' + (watchFor(id).watching ? "Watching — click to stop" : "Watch this user") + '">' +
                 '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5C6.5 5 2.7 9.2 1.5 12c1.2 2.8 5 7 10.5 7s9.3-4.2 10.5-7C21.3 9.2 17.5 5 12 5z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></svg>' +
               "</button>" +
+              '<button type="button" class="btn" data-open-profile="' + esc(id) + '" title="Everything about this phone, and send it a private notice">Profile</button>' +
               (row.is_signed_in && row.user_email
-                ? '<button type="button" class="btn" data-copy-email="' + esc(row.user_email) + '" title="' + esc(row.user_email) + '">Copy email</button>'
+                ? '<button type="button" class="btn" data-copy-email=""' + esc(row.user_email) + '" title="' + esc(row.user_email) + '">Copy email</button>'
                 : "") +
               '<button type="button" class="btn btn-danger" data-delete-install="' + esc(id) + '" data-delete-phone="' + esc(phone) + '"' +
                 (busy || deletingId ? " disabled" : "") + ">" +

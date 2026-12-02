@@ -619,7 +619,14 @@
     root.querySelectorAll("[data-install]").forEach(function (btn) {
       btn.onclick = function (event) {
         event.stopPropagation();
-        fInstall = btn.getAttribute("data-install") || "";
+        var id = btn.getAttribute("data-install") || "";
+        // Open the phone's full profile (activity, reports, notices). Without that page
+        // loaded, fall back to filtering this list to the phone.
+        if (window.STLInstallProfile && window.STLInstallProfile.open) {
+          window.STLInstallProfile.open(id);
+          return;
+        }
+        fInstall = id;
         render();
         if (root && root.scrollIntoView) root.scrollIntoView({ block: "start" });
       };
