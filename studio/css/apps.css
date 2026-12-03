@@ -1834,3 +1834,17 @@ html.is-phone .direct-more { display: none; }
 html.is-phone .direct-card.is-expanded .direct-more { display: grid; }
 html.is-phone .direct-more-toggle { display: block; }
 html.is-phone .direct-note { font-size: 16px; }
+
+.direct-vt {
+  font-size: 15px;
+}
+
+.direct-vt .direct-vt-zero {
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+.direct-vt .direct-vt-total td {
+  border-top: 1px solid var(--line);
+  font-weight: 650;
+}

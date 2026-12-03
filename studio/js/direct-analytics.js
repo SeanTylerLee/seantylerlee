@@ -251,21 +251,59 @@
     "iPhone 5.0.3": true
   };
 
-  function versionCounts() {
-    var counts = {};
+  function compareVersions(a, b) {
+    var x = String(a).split(".");
+    var y = String(b).split(".");
+    for (var i = 0; i < Math.max(x.length, y.length); i++) {
+      var l = parseInt(x[i], 10);
+      var r = parseInt(y[i], 10);
+      if (isNaN(l)) l = -1;
+      if (isNaN(r)) r = -1;
+      if (l !== r) return l - r;
+    }
+    return 0;
+  }
+
+  // One row per app version (newest first), with a count for each kind of phone.
+  function versionTable() {
+    var byVersion = {};
+    var hasOther = false;
     rows.forEach(function (row) {
       var phone = row.platform === "ios" ? "iPhone" : row.platform === "android" ? "Android" : "Other";
       var version = String(row.app_version || "").trim() || "Unknown";
-      var label = phone + " " + version;
-      counts[label] = (counts[label] || 0) + 1;
+      if (HIDDEN_VERSIONS[phone + " " + version]) return;
+      if (phone === "Other") hasOther = true;
+      if (!byVersion[version]) byVersion[version] = { version: version, iPhone: 0, Android: 0, Other: 0 };
+      byVersion[version][phone] += 1;
     });
-    return Object.keys(counts).filter(function (label) {
-      return !HIDDEN_VERSIONS[label];
-    }).map(function (label) {
-      return { label: label, count: counts[label] };
-    }).sort(function (a, b) {
-      return b.count - a.count || a.label.localeCompare(b.label);
+    var list = Object.keys(byVersion).map(function (v) { return byVersion[v]; }).sort(function (a, b) {
+      if (a.version === "Unknown") return 1;
+      if (b.version === "Unknown") return -1;
+      return compareVersions(b.version, a.version);
     });
+    return { list: list, hasOther: hasOther };
+  }
+
+  function versionTableHtml() {
+    var table = versionTable();
+    if (!table.list.length) return '<p class="tos-note">No app versions yet.</p>';
+    var cell = function (n) { return "<td>" + (n ? esc(n) : '<span class="direct-vt-zero">0</span>') + "</td>"; };
+    var totals = { iPhone: 0, Android: 0, Other: 0 };
+    var html = '<div class="diag-table-wrap"><table class="diag-table direct-vt"><thead><tr>' +
+      "<th>Version</th><th>iPhone</th><th>Android</th>" + (table.hasOther ? "<th>Other</th>" : "") + "<th>Total</th>" +
+      "</tr></thead><tbody>";
+    table.list.forEach(function (item) {
+      totals.iPhone += item.iPhone;
+      totals.Android += item.Android;
+      totals.Other += item.Other;
+      html += "<tr><td>" + esc(item.version) + "</td>" + cell(item.iPhone) + cell(item.Android) +
+        (table.hasOther ? cell(item.Other) : "") +
+        "<td><strong>" + esc(item.iPhone + item.Android + item.Other) + "</strong></td></tr>";
+    });
+    html += '<tr class="direct-vt-total"><td>All versions</td>' + cell(totals.iPhone) + cell(totals.Android) +
+      (table.hasOther ? cell(totals.Other) : "") +
+      "<td><strong>" + esc(totals.iPhone + totals.Android + totals.Other) + "</strong></td></tr>";
+    return html + "</tbody></table></div>";
   }
 
   function shortId(value) {
@@ -538,12 +576,7 @@
     }
     var versions = el("versions");
     if (versions) {
-      var versionList = versionCounts();
-      versions.innerHTML = versionList.length
-        ? '<div class="direct-versions">' + versionList.map(function (item) {
-            return '<div class="direct-version"><span>' + esc(item.label) + "</span><strong>" + esc(item.count) + "</strong></div>";
-          }).join("") + "</div>"
-        : '<p class="tos-note">No app versions yet.</p>';
+      versions.innerHTML = versionTableHtml();
     }
     var filters = [
       ["all", "All"],

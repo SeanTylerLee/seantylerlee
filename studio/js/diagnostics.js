@@ -19,6 +19,8 @@
   var fKind = "";
   var fInstall = "";
   var openGroup = "";
+  var removing = false;
+  var notice = "";
 
   var FETCH_DAYS = 30;
 
@@ -358,6 +360,8 @@
         "</button>";
       if (open) {
         html += '<div class="diag-rows">';
+        html += '<div class="diag-remove-bar"><button type="button" class="diag-remove" data-remove-group="' + esc(g.key) + '"' +
+          (removing ? " disabled" : "") + ">Remove " + (g.rows.length === 1 ? "this report" : "all " + g.rows.length + " reports") + "</button></div>";
         g.rows.slice(0, 100).forEach(function (r) { html += reportRowHtml(r); });
         if (g.rows.length > 100) html += '<p class="diag-hint">Showing the latest 100 of ' + g.rows.length + ".</p>";
         html += "</div>";
@@ -378,7 +382,9 @@
       '<div class="diag-row">' +
         '<div class="diag-row-top"><span class="diag-when">' + esc(when(r.created_at)) + "</span>" +
           "<span>Phone " + phoneButton(r.install_id) + "</span>" +
-          '<span class="diag-meta">' + esc(deviceLine(r)) + "</span></div>" +
+          '<span class="diag-meta">' + esc(deviceLine(r)) + "</span>" +
+          '<button type="button" class="diag-remove diag-remove-one" data-remove-id="' + esc(r.id) + '"' +
+            (removing ? " disabled" : "") + ">Remove</button></div>" +
         (bits.length ? '<div class="diag-meta">' + esc(bits.join(" · ")) + "</div>" : "") +
         (r.detail ? '<div class="diag-detail">' + esc(r.detail) + "</div>" : "") +
       "</div>"
@@ -578,6 +584,7 @@
       var parts = [];
       if (!rows.length) parts.push("No reports yet. Phones start reporting after they update to the app version that includes diagnostics.");
       if (truncated) parts.push("Showing the newest 30,000 reports.");
+      if (notice) parts.push(notice);
       if (loadedAt) parts.push("Loaded " + loadedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".");
       note.textContent = parts.join(" ");
     }
@@ -631,6 +638,27 @@
         render();
       };
     });
+    root.querySelectorAll("[data-remove-id]").forEach(function (btn) {
+      btn.onclick = function (event) {
+        event.stopPropagation();
+        var id = btn.getAttribute("data-remove-id") || "";
+        if (!id || !window.confirm("Remove this report? This cannot be undone.")) return;
+        removeReports([id]);
+      };
+    });
+    root.querySelectorAll("[data-remove-group]").forEach(function (btn) {
+      btn.onclick = function (event) {
+        event.stopPropagation();
+        var key = btn.getAttribute("data-remove-group") || "";
+        var ids = visibleRows().filter(function (r) {
+          return r.outcome === "fail" && [r.kind, r.state || "", r.reason || ""].join("|") === key;
+        }).map(function (r) { return String(r.id); });
+        if (!ids.length) return;
+        var text = ids.length === 1 ? "Remove this report?" : "Remove all " + ids.length + " reports of this problem?";
+        if (!window.confirm(text + " This cannot be undone.")) return;
+        removeReports(ids);
+      };
+    });
     root.querySelectorAll("[data-install]").forEach(function (btn) {
       btn.onclick = function (event) {
         event.stopPropagation();
@@ -645,6 +673,30 @@
         render();
         if (root && root.scrollIntoView) root.scrollIntoView({ block: "start" });
       };
+    });
+  }
+
+  // Deletes reports from the Permit Path database. Phones are not affected.
+  function removeReports(ids) {
+    if (removing || !ids.length) return;
+    removing = true;
+    notice = "Removing…";
+    render();
+    window.STLLocalApi.post("/api/permitpath-diagnostics/delete", { ids: ids }).then(function (res) {
+      removing = false;
+      if (!res.ok) {
+        notice = (res.data && res.data.error) || "Could not remove those reports.";
+      } else {
+        var gone = {};
+        ids.forEach(function (id) { gone[id] = true; });
+        rows = rows.filter(function (r) { return !gone[String(r.id)]; });
+        notice = ids.length === 1 ? "Report removed." : ids.length + " reports removed.";
+      }
+      render();
+    }).catch(function (err) {
+      removing = false;
+      notice = (err && err.message) || "Could not remove those reports.";
+      render();
     });
   }
 
