@@ -10,7 +10,7 @@
   var PANES = [
     { id: "app", title: "App" },
     { id: "promos", title: "Promos" },
-    { id: "analytics", title: "Analytics" },
+    { id: "subscribed", title: "Subscribed" },
     { id: "release", title: "Release log" },
     { id: "tos", title: "TOS Accepted", only: "permitpath" }
   ];
@@ -171,9 +171,9 @@
       if (pane === "promos" && window.STLPromos) {
         window.STLPromos.mount(host, client, { embed: true, appId: id });
         active = window.STLPromos;
-      } else if (pane === "analytics" && window.STLAnalytics) {
-        window.STLAnalytics.mount(host, client, { embed: true, appId: id });
-        active = window.STLAnalytics;
+      } else if (pane === "subscribed" && window.STLSubscribed) {
+        window.STLSubscribed.mount(host, client, { embed: true, appId: id });
+        active = window.STLSubscribed;
       }
       syncSave();
     });

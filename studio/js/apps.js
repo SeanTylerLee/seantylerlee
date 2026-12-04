@@ -229,14 +229,14 @@
         '<div class="apps-tabs">' +
           '<button type="button" class="apps-tab is-on" data-page-tab="app">App</button>' +
           '<button type="button" class="apps-tab" data-page-tab="promos">Promos</button>' +
-          '<button type="button" class="apps-tab" data-page-tab="analytics">Analytics</button>' +
+          '<button type="button" class="apps-tab" data-page-tab="subscribed">Subscribed</button>' +
           '<button type="button" class="apps-tab" data-page-tab="release">Release log</button>' +
           '<button type="button" class="apps-tab" data-page-tab="tos">TOS Accepted</button>' +
         "</div>" +
         '<p class="status apps-banner" data-el="banner"></p>' +
         '<div class="apps-body" data-el="body"></div>' +
         '<div class="apps-embed hidden" data-el="promos-host"></div>' +
-        '<div class="apps-embed hidden" data-el="analytics-host"></div>' +
+        '<div class="apps-embed hidden" data-el="subscribed-host"></div>' +
         '<div class="apps-embed hidden" data-el="release-host"></div>' +
         '<div class="apps-embed hidden" data-el="tos-host"></div>' +
       "</div>"
@@ -263,16 +263,16 @@
     if (window.STLPromos.shown) window.STLPromos.shown();
   }
 
-  function ensureAnalytics() {
-    var host = el("analytics-host");
-    if (!host || !window.STLAnalytics) return;
+  function ensureSubscribed() {
+    var host = el("subscribed-host");
+    if (!host || !window.STLSubscribed) return;
     if (!host.getAttribute("data-mounted")) {
       host.setAttribute("data-mounted", "1");
-      window.STLAnalytics.mount(host, db, { embed: true, appId: selectedId || "" });
+      window.STLSubscribed.mount(host, db, { embed: true, appId: selectedId || "" });
       return;
     }
-    if (window.STLAnalytics.setApp) window.STLAnalytics.setApp(selectedId || "");
-    if (window.STLAnalytics.shown) window.STLAnalytics.shown();
+    if (window.STLSubscribed.setApp) window.STLSubscribed.setApp(selectedId || "");
+    if (window.STLSubscribed.shown) window.STLSubscribed.shown();
   }
 
   function ensureRelease() {
@@ -306,7 +306,7 @@
     var banner = el("banner");
     var addBtn = el("add");
     var promosHost = el("promos-host");
-    var analyticsHost = el("analytics-host");
+    var subscribedHost = el("subscribed-host");
     var tosHost = el("tos-host");
     var releaseHost = el("release-host");
     var capsules = el("capsules");
@@ -315,13 +315,13 @@
     if (addBtn) addBtn.classList.toggle("hidden", pageTab !== "app");
     if (capsules) capsules.classList.toggle("hidden", pageTab === "release");
     if (promosHost) promosHost.classList.toggle("hidden", pageTab !== "promos");
-    if (analyticsHost) analyticsHost.classList.toggle("hidden", pageTab !== "analytics");
+    if (subscribedHost) subscribedHost.classList.toggle("hidden", pageTab !== "subscribed");
     if (releaseHost) releaseHost.classList.toggle("hidden", pageTab !== "release");
     if (tosHost) tosHost.classList.toggle("hidden", pageTab !== "tos");
     if (pageTab === "promos") ensurePromos();
-    else if (pageTab === "analytics") {
+    else if (pageTab === "subscribed") {
       hideSave();
-      ensureAnalytics();
+      ensureSubscribed();
     } else if (pageTab === "release") {
       hideSave();
       ensureRelease();
@@ -334,7 +334,7 @@
   }
 
   function setPageTab(tab) {
-    if (tab !== "app" && tab !== "promos" && tab !== "analytics" && tab !== "release" && tab !== "tos") return;
+    if (tab !== "app" && tab !== "promos" && tab !== "subscribed" && tab !== "release" && tab !== "tos") return;
     if (tab === "tos" && !isPermitPathApp(selected())) return;
     if (!confirmLeaveTab(tab)) return;
     pageTab = tab;
@@ -375,7 +375,7 @@
         clearDirty();
         render();
         applyPageTab();
-        if (pageTab === "analytics" && window.STLAnalytics && window.STLAnalytics.setApp) window.STLAnalytics.setApp(selectedId);
+        if (pageTab === "subscribed" && window.STLSubscribed && window.STLSubscribed.setApp) window.STLSubscribed.setApp(selectedId);
         if (pageTab === "tos" && window.STLTos && window.STLTos.setApp) window.STLTos.setApp(selected());
       };
     });
@@ -1018,7 +1018,7 @@
         showMsg("");
         render();
         if (pageTab === "promos" && window.STLPromos && window.STLPromos.setApp) window.STLPromos.setApp(selectedId || "");
-        if (pageTab === "analytics" && window.STLAnalytics && window.STLAnalytics.setApp) window.STLAnalytics.setApp(selectedId || "");
+        if (pageTab === "subscribed" && window.STLSubscribed && window.STLSubscribed.setApp) window.STLSubscribed.setApp(selectedId || "");
         if (pageTab === "tos" && window.STLTos && window.STLTos.setApp) window.STLTos.setApp(selected());
       });
     }).catch(function (err) {
@@ -1124,10 +1124,10 @@
     unmount: function (panel) {
       hideSave();
       var promosHost = el("promos-host");
-      var analyticsHost = el("analytics-host");
+      var subscribedHost = el("subscribed-host");
       var tosHost = el("tos-host");
       if (window.STLPromos && window.STLPromos.unmount && promosHost) window.STLPromos.unmount(promosHost);
-      if (window.STLAnalytics && window.STLAnalytics.unmount && analyticsHost) window.STLAnalytics.unmount(analyticsHost);
+      if (window.STLSubscribed && window.STLSubscribed.unmount && subscribedHost) window.STLSubscribed.unmount(subscribedHost);
       var releaseHost = el("release-host");
       if (window.STLTos && window.STLTos.unmount && tosHost) window.STLTos.unmount(tosHost);
       if (window.STLReleaseLog && window.STLReleaseLog.unmount && releaseHost) window.STLReleaseLog.unmount(releaseHost);
@@ -1135,17 +1135,17 @@
       root = null;
     },
     saveAll: function () {
-      if (pageTab === "analytics" || pageTab === "tos" || pageTab === "release") return;
+      if (pageTab === "subscribed" || pageTab === "tos" || pageTab === "release") return;
       if (pageTab === "promos" && window.STLPromos && window.STLPromos.saveAll) return window.STLPromos.saveAll();
       return saveAll();
     },
     isDirty: function () {
-      if (pageTab === "analytics" || pageTab === "tos" || pageTab === "release") return false;
+      if (pageTab === "subscribed" || pageTab === "tos" || pageTab === "release") return false;
       if (pageTab === "promos" && window.STLPromos && window.STLPromos.isDirty) return window.STLPromos.isDirty();
       return dirty;
     },
     usesGlobalSave: function () {
-      return pageTab !== "analytics" && pageTab !== "tos" && pageTab !== "release";
+      return pageTab !== "subscribed" && pageTab !== "tos" && pageTab !== "release";
     },
     setPageTab: setPageTab,
     reload: function () {

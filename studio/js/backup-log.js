@@ -442,7 +442,7 @@
       "When a line says “in zip”, upload that exact file from the matching folder.",
       "02-Studio-Data.json is the complete Studio copy (every row, including Notes formatting).",
       "03-TOS-Accepted.txt is the list of everyone who accepted, with time and IP, and the terms of use at the bottom. Keep that file. It is your proof.",
-      "Bank, Analytics, Subscribed, Permit Path Admin, and PC4H Admin are live screens. They come back when Secrets/ keys are in place.",
+      "Bank, Subscribed, Permit Path Admin, and PC4H Admin are live screens. They come back when Secrets/ keys are in place.",
       "HaulPath Admin is in this zip: the driver note, travel time, both legal tables, escorts, high pole, curfews, and the developer notes. Type them back on HaulPath Admin."
     ]);
     pdf.heading("What is in this zip", 13);
@@ -1652,7 +1652,7 @@
     promos(pdf, pack);
     imageAssets(pdf, pack);
     advertisements(pdf, pack);
-    skipPage(pdf, "Analytics", "Open that app's admin page, then Analytics. Loads from App Store Connect and Google Play once the Secrets/ keys are in place. Subscribed is a tab on that same screen.");
+    skipPage(pdf, "Subscribed", "Open that app's admin page, then Subscribed. Loads from App Store Connect and Google Play once the Secrets/ keys are in place.");
     tosAccepted(pdf, pack);
     support(pdf, pack);
     inbox(pdf, pack);
@@ -2046,7 +2046,7 @@
       "Other-Files/ has uploaded files that no record points to any more.",
       "",
       "Not in this zip:",
-      "- Bank activity (Mercury) and Analytics and Subscribed (App Store Connect and Google Play). Those companies keep them.",
+      "- Bank activity (Mercury) and Subscribed (App Store Connect and Google Play). Those companies keep them.",
       "- Sign-in passwords. Supabase does not give them out, so app users would reset theirs.",
       "- App code, Android signing keys, Stripe keys, and the secrets folder. Run Back Up My Mac for those.",
       "",
