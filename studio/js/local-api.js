@@ -16,7 +16,7 @@
           data = JSON.parse(text);
         } catch (err) {
           if (r.status === 404) {
-            throw new Error("Bank and Subscribed are not turned on in the cloud yet. Run sql/017_studio_secrets.sql, open this Mac studio once, then deploy the studio-proxy function.");
+            throw new Error("Bank is not turned on in the cloud yet. Run sql/017_studio_secrets.sql, open this Mac studio once, then deploy the studio-proxy function.");
           }
           throw new Error("Studio server did not answer with data.");
         }
@@ -124,7 +124,7 @@
     available: function () {
       return isLocal() || !!(client && window.STL_STUDIO && window.STL_STUDIO.supabaseUrl);
     },
-    message: "Bank and Subscribed need keys saved in your studio account. Open this studio on your Mac once while signed in, after running sql/017_studio_secrets.sql.",
+    message: "Bank needs keys saved in your studio account. Open this studio on your Mac once while signed in, after running sql/017_studio_secrets.sql.",
     get: get,
     post: post,
     cloudPost: cloudPost,
