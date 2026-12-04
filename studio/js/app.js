@@ -414,7 +414,7 @@
 
     var brand = document.createElement("div");
     brand.className = "sidebar-brand";
-    brand.innerHTML = '<img src="images/permitpath-logo.png" alt="PermitPath" />';
+    brand.innerHTML = '<img src="images/permitpath-logo-dark.jpg" alt="PermitPath" />';
     sidebar.appendChild(brand);
 
     var settingsWrap = document.createElement("div");

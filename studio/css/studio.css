@@ -373,10 +373,9 @@ textarea {
 
 .sidebar-brand img {
   display: block;
-  width: min(150px, 70%);
+  width: min(176px, 80%);
   height: auto;
-  /* soft edge so the white "Permit" lettering reads on light backgrounds */
-  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.32));
+  border-radius: 10px;
 }
 
 .sidebar-brand + .sidebar-settings {
@@ -779,6 +778,7 @@ textarea {
 
   .sidebar-brand img {
     width: 84px;
+    border-radius: 6px;
   }
 
   .topbar {
@@ -1156,7 +1156,8 @@ html.is-phone .sidebar-brand {
 }
 
 html.is-phone .sidebar-brand img {
-  width: 150px;
+  width: 190px;
+  border-radius: 10px;
 }
 
 html.is-phone .sidebar-item {
