@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="images/studio-icon-180.png" />
   <link rel="icon" href="images/stlapps-layers.png" type="image/png" />
-  <link rel="stylesheet" href="css/studio.css?v=33" />
+  <link rel="stylesheet" href="css/studio.css?v=34" />
   <link rel="stylesheet" href="css/billing.css?v=18" />
   <link rel="stylesheet" href="css/notes.css?v=15" />
   <link rel="stylesheet" href="css/projects.css?v=13" />
@@ -54,7 +54,10 @@
 <body>
   <section class="gate" id="gate">
     <div class="gate-card">
-      <img src="images/stlapps-logo.jpg" alt="STL Apps LLC" />
+      <div class="gate-logos">
+        <img src="images/stlapps-logo.jpg" alt="STL Apps LLC" />
+        <img class="brand-pp" src="images/permitpath-logo.png" alt="PermitPath" />
+      </div>
       <p class="lede" id="gate-lede"></p>
       <p class="status" id="status" role="status"></p>
       <form id="auth-form" autocomplete="on">
@@ -80,7 +83,9 @@
         <span class="phone-menu-bars" aria-hidden="true"></span>
         Menu
       </button>
-      <img src="images/stlapps-logo.jpg" alt="STL Apps LLC" />
+      <img class="brand-stl" src="images/stlapps-logo.jpg" alt="STL Apps LLC" />
+      <img class="brand-stl-mark" src="images/stlapps-layers.png" alt="STL Apps LLC" />
+      <img class="brand-pp" src="images/permitpath-logo.png" alt="PermitPath" />
       <span class="topbar-title">Private studio</span>
       <span class="who" id="who"></span>
       <button class="btn topbar-btn topbar-btn-primary hidden" type="button" id="global-save" disabled>Save</button>

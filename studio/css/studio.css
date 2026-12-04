@@ -115,12 +115,24 @@ textarea {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
 }
 
+.gate-logos {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 1.15rem;
+}
+
 .gate-card img {
   display: block;
   height: 34px;
   width: auto;
-  margin-bottom: 1.15rem;
   border-radius: 6px;
+}
+
+.gate-logos img.brand-pp {
+  height: 30px;
+  padding: 6px 11px;
+  border-radius: 10px;
 }
 
 .lede {
@@ -385,6 +397,25 @@ textarea {
   height: 24px;
   width: auto;
   border-radius: 5px;
+}
+
+.topbar img,
+.gate-logos img {
+  flex-shrink: 0;
+}
+
+/* PermitPath logo has white lettering, so it sits on a navy chip */
+.topbar img.brand-pp,
+.gate-logos img.brand-pp {
+  box-sizing: content-box;
+  padding: 4px 9px;
+  background: var(--navy);
+  border-radius: 8px;
+}
+
+.topbar img.brand-stl-mark {
+  display: none;
+  border-radius: 0;
 }
 
 .topbar-title {
@@ -1056,6 +1087,16 @@ html.is-phone .topbar {
 
 html.is-phone .topbar img {
   height: 22px;
+}
+
+/* Phone: STL mark only, so the page title keeps its room next to PermitPath */
+html.is-phone .topbar img.brand-stl {
+  display: none;
+}
+
+html.is-phone .topbar img.brand-stl-mark {
+  display: block;
+  height: 26px;
 }
 
 html.is-phone .topbar-title {
