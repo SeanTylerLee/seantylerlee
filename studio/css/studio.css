@@ -1075,6 +1075,13 @@ html.is-phone .app {
   --field-h: 40px;
 }
 
+/* Phone: the browser tints its status/toolbar area from the page background,
+   so match it to the white top bar instead of the gray window color */
+html.is-phone,
+html.is-phone body {
+  background: #fff;
+}
+
 html.is-phone .topbar {
   position: relative;
   z-index: 40;
