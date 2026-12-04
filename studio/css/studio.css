@@ -115,24 +115,12 @@ textarea {
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
 }
 
-.gate-logos {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 1.15rem;
-}
-
 .gate-card img {
   display: block;
   height: 34px;
   width: auto;
+  margin-bottom: 1.15rem;
   border-radius: 6px;
-}
-
-.gate-logos img.brand-pp {
-  height: 30px;
-  padding: 6px 11px;
-  border-radius: 10px;
 }
 
 .lede {
@@ -374,6 +362,27 @@ textarea {
   box-shadow: 0 0 0 1.5px var(--accent);
 }
 
+/* PermitPath logo in the open space above Settings */
+.sidebar-brand {
+  margin-top: auto;
+  padding: 18px 8px 14px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sidebar-brand img {
+  display: block;
+  width: min(150px, 70%);
+  height: auto;
+  /* soft edge so the white "Permit" lettering reads on light backgrounds */
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.32));
+}
+
+.sidebar-brand + .sidebar-settings {
+  margin-top: 0;
+}
+
 .sidebar-settings {
   margin-top: auto;
   padding-top: 8px;
@@ -397,25 +406,6 @@ textarea {
   height: 24px;
   width: auto;
   border-radius: 5px;
-}
-
-.topbar img,
-.gate-logos img {
-  flex-shrink: 0;
-}
-
-/* PermitPath logo has white lettering, so it sits on a navy chip */
-.topbar img.brand-pp,
-.gate-logos img.brand-pp {
-  box-sizing: content-box;
-  padding: 4px 9px;
-  background: var(--navy);
-  border-radius: 8px;
-}
-
-.topbar img.brand-stl-mark {
-  display: none;
-  border-radius: 0;
 }
 
 .topbar-title {
@@ -783,6 +773,14 @@ textarea {
     margin: 6px 8px;
   }
 
+  .sidebar-brand {
+    padding: 10px 4px 8px;
+  }
+
+  .sidebar-brand img {
+    width: 84px;
+  }
+
   .topbar {
     padding: 0 8px;
     padding-right: max(8px, env(safe-area-inset-right));
@@ -1075,13 +1073,6 @@ html.is-phone .app {
   --field-h: 40px;
 }
 
-/* Phone: the browser tints its status/toolbar area from the page background,
-   so match it to the white top bar instead of the gray window color */
-html.is-phone,
-html.is-phone body {
-  background: #fff;
-}
-
 html.is-phone .topbar {
   position: relative;
   z-index: 40;
@@ -1094,16 +1085,6 @@ html.is-phone .topbar {
 
 html.is-phone .topbar img {
   height: 22px;
-}
-
-/* Phone: STL mark only, so the page title keeps its room next to PermitPath */
-html.is-phone .topbar img.brand-stl {
-  display: none;
-}
-
-html.is-phone .topbar img.brand-stl-mark {
-  display: block;
-  height: 26px;
 }
 
 html.is-phone .topbar-title {
@@ -1168,6 +1149,14 @@ html.is-phone .sidebar {
 
 html.is-phone .app.menu-open .sidebar {
   display: flex;
+}
+
+html.is-phone .sidebar-brand {
+  padding: 14px 8px 12px;
+}
+
+html.is-phone .sidebar-brand img {
+  width: 150px;
 }
 
 html.is-phone .sidebar-item {

@@ -412,6 +412,11 @@
       sidebar.appendChild(wrap);
     });
 
+    var brand = document.createElement("div");
+    brand.className = "sidebar-brand";
+    brand.innerHTML = '<img src="images/permitpath-logo.png" alt="PermitPath" />';
+    sidebar.appendChild(brand);
+
     var settingsWrap = document.createElement("div");
     settingsWrap.className = "sidebar-group sidebar-settings";
     var settingsBtn = document.createElement("button");
