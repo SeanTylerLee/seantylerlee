@@ -13,7 +13,8 @@
 
   var STATES = [
     ["tx", "Texas"], ["wy", "Wyoming"], ["nd", "North Dakota"], ["co", "Colorado"],
-    ["va", "Virginia"], ["ga", "Georgia"], ["ky", "Kentucky"]
+    ["va", "Virginia"], ["ga", "Georgia"], ["ky", "Kentucky"],
+    ["ok", "Oklahoma (beta)"]
   ];
   var DEFAULT_PAUSE = "Imports for this state are paused while we fix a problem. Please try again later.";
 

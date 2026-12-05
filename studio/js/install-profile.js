@@ -23,7 +23,8 @@
 
   var STATES = [
     ["tx", "Texas"], ["wy", "Wyoming"], ["nd", "North Dakota"], ["co", "Colorado"],
-    ["va", "Virginia"], ["ga", "Georgia"], ["ky", "Kentucky"]
+    ["va", "Virginia"], ["ga", "Georgia"], ["ky", "Kentucky"],
+    ["ok", "Oklahoma (beta)"]
   ];
 
   var KIND_LABEL = {
