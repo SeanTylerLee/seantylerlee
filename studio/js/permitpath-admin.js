@@ -513,7 +513,7 @@
         '<div class="ops-filters pp-admin-tabs">' +
           '<button type="button" class="ops-pill" data-tab="direct">Direct App Analytics</button>' +
           '<button type="button" class="ops-pill" data-tab="diagnostics">Diagnostics</button>' +
-          '<button type="button" class="ops-pill" data-tab="oklahoma">Oklahoma</button>' +
+          '<button type="button" class="ops-pill" data-tab="oklahoma">Oklahoma / Louisiana</button>' +
           '<button type="button" class="ops-pill" data-tab="switches">App switches</button>' +
           '<button type="button" class="ops-pill" data-tab="accounts">Account holders overview</button>' +
           '<button type="button" class="ops-pill" data-tab="fleet">Fleet Management</button>' +

@@ -8,8 +8,21 @@
 
   var root = null;
   var db = null;
-  var rows = [];      // every Oklahoma report from the phones
-  var pdfs = [];      // OKPDF Upload messages
+  // Oklahoma and Louisiana are both beta states built by the same engine and report the same things.
+  // The switch at the top of the page picks which one is shown.
+  var STATE_NAMES = { ok: "Oklahoma", la: "Louisiana" };
+  var PDF_SOURCE = { ok: "okpdf_upload", la: "lapdf_upload" };
+  var PDF_TAG = { ok: "OKPDF Upload", la: "LAPDF Upload" };
+  var stateCode = "ok";
+  function stateName() { return STATE_NAMES[stateCode] || "Oklahoma"; }
+  var allRows = [];   // every Oklahoma and Louisiana report from the phones
+  var allPdfs = [];   // OKPDF Upload and LAPDF Upload messages
+  var rows = [];      // the reports of the state being shown
+  var pdfs = [];      // that state's PDF messages
+  function pickState() {
+    rows = allRows.filter(function (r) { return r.state === stateCode; });
+    pdfs = allPdfs.filter(function (m) { return m.source === PDF_SOURCE[stateCode]; });
+  }
   var loading = false;
   var error = "";
   var pdfError = "";
@@ -35,8 +48,8 @@
     share_declined: "Left the box unticked",
     share_cancelled: "Cancelled at the send-permits card",
     pdf_chosen: "Chose a PDF",
-    go_pressed: "Pressed Go on an Oklahoma route",
-    go_pressed_edited: "Pressed Go on an Oklahoma route they edited",
+    go_pressed: "Pressed Go on a beta route",
+    go_pressed_edited: "Pressed Go on a beta route they edited",
     edit_opened: "Unlocked Edit Imported Route",
     route_edited: "Redrew part of the route"
   };
@@ -163,6 +176,10 @@
 
   function filtersHtml() {
     var html = '<div class="diag-range">';
+    ["ok", "la"].forEach(function (code) {
+      html += '<button type="button" class="ops-pill' + (stateCode === code ? " is-on" : "") + '" data-state="' + code + '">' + STATE_NAMES[code] + "</button>";
+    });
+    html += '</div><div class="diag-range">';
     [{ d: 1, t: "24 hours" }, { d: 7, t: "7 days" }, { d: 30, t: "30 days" }].forEach(function (r) {
       html += '<button type="button" class="ops-pill' + (rangeDays === r.d ? " is-on" : "") + '" data-range="' + r.d + '">' + r.t + "</button>";
     });
@@ -203,7 +220,7 @@
     var count = function (step) { return list.filter(function (r) { return r.kind === "ok_beta" && r.step === step; }).length; };
     var built = imports.filter(function (r) { return r.outcome === "ok"; }).length;
     var steps = [
-      ["Tapped Oklahoma (saw the beta warning)", count("notice_shown")],
+      ["Tapped " + stateName() + " (saw the beta warning)", count("notice_shown")],
       ["Accepted the warning", count("notice_accepted")],
       ["Chose a PDF", count("pdf_chosen")],
       ["Route was built", built],
@@ -218,7 +235,7 @@
     }).join("");
     var side = "Cancelled at the warning: " + count("notice_cancelled") +
       ". Send-permits card: ticked " + count("share_ticked") + ", left unticked " + count("share_declined") + ", cancelled " + count("share_cancelled") + ".";
-    return table("Upload steps", side, ["Step", "Times", "Of the step before", "Of everyone who tapped Oklahoma"], body);
+    return table("Upload steps", side, ["Step", "Times", "Of the step before", "Of everyone who tapped " + stateName()], body);
   }
 
   function redHtml(imports) {
@@ -363,7 +380,7 @@
         "<td>" + (p.paid ? "Paid" : "Free") + "</td>" +
         "<td>" + esc(when(p.last)) + "</td><td>" + esc(p.version) + "</td><td>" + esc(p.model) + "</td></tr>";
     }).join("");
-    return table("Phones using Oklahoma", "Click a phone to open its full profile and message that user.",
+    return table("Phones using " + stateName(), "Click a phone to open its full profile and message that user.",
       ["Phone", "Uploads", "Built full", "With red", "Did not build", "Pressed Go", "Route edits", "Sends PDFs", "User", "Last seen", "App", "Phone model"], body);
   }
 
@@ -431,7 +448,7 @@
 
   function pdfsHtml(mail, imports) {
     if (pdfError) return '<section class="diag-section"><h3>Permit PDFs received</h3><p class="diag-note">' + esc(pdfError) + "</p></section>";
-    if (!mail.length) return '<section class="diag-section"><h3>Permit PDFs received</h3><p class="diag-note">None yet. They arrive in Messages as "OKPDF Upload" when a driver ticks the box.</p></section>';
+    if (!mail.length) return '<section class="diag-section"><h3>Permit PDFs received</h3><p class="diag-note">None yet. They arrive in Messages as "' + PDF_TAG[stateCode] + '" when a driver ticks the box.</p></section>';
     var label = { full: "Built full", red: "Built with red", plain: "Built", fail: "Did not build" };
     var body = mail.slice(0, 300).map(function (m) {
       var p = m.payload || {};
@@ -446,7 +463,7 @@
         '<td class="' + (kind === "red" || kind === "fail" ? "diag-bad" : "") + '">' + (kind ? label[kind] + (kind === "red" ? " (steps " + esc(extra(match).red_list || "") + ")" : "") : "No result reported") + "</td>" +
         "<td>" + esc(p.file_id || "—") + "</td><td>" + (m.status === "unread" ? "Unread" : "Opened") + "</td></tr>";
     }).join("");
-    return table("Permit PDFs received", "Open them in Messages (tag: OKPDF Upload). The result column pairs each PDF with what the app built from it.",
+    return table("Permit PDFs received", "Open them in Messages (tag: " + PDF_TAG[stateCode] + "). The result column pairs each PDF with what the app built from it.",
       ["Received", "Phone", "File", "What the app built", "File ID", "In Messages"], body);
   }
 
@@ -456,7 +473,7 @@
     var filters = el("filters"), note = el("note"), content = el("content");
     if (filters) filters.innerHTML = filtersHtml();
     if (loading && !rows.length) {
-      if (note) note.textContent = "Loading Oklahoma…";
+      if (note) note.textContent = "Loading " + stateName() + "…";
       if (content) content.innerHTML = "";
       bind();
       return;
@@ -472,7 +489,7 @@
     var mail = visiblePdfs();
     if (note) {
       var parts = [];
-      if (!rows.length) parts.push("No Oklahoma uploads reported yet. Phones report once they have the app version with Oklahoma.");
+      if (!rows.length) parts.push("No " + stateName() + " uploads reported yet. Phones report once they have the app version with " + stateName() + ".");
       parts.push("Step numbers and counts only: road names are not sent. Reports are kept about four months; this page reads the last 30 days.");
       if (truncated) parts.push("The report list was cut at the newest 30,000 rows, so older days may be incomplete.");
       if (loadedAt) parts.push("Loaded " + loadedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ".");
@@ -489,6 +506,9 @@
 
   function bind() {
     if (!root) return;
+    root.querySelectorAll("[data-state]").forEach(function (btn) {
+      btn.onclick = function () { stateCode = btn.getAttribute("data-state") || "ok"; fInstall = ""; pickState(); render(); };
+    });
     root.querySelectorAll("[data-range]").forEach(function (btn) {
       btn.onclick = function () { rangeDays = Number(btn.getAttribute("data-range")) || 30; render(); };
     });
@@ -508,17 +528,18 @@
 
   function loadPdfs() {
     if (!db) { pdfError = "Sign in to see the permit PDFs received."; return Promise.resolve(); }
-    return db.from("studio_inbox").select("id, created_at, status, payload").eq("source", "okpdf_upload")
+    return db.from("studio_inbox").select("id, created_at, status, payload, source").in("source", ["okpdf_upload", "lapdf_upload"])
       .order("created_at", { ascending: false }).limit(1000).then(function (res) {
-        if (res.error) { pdfs = []; pdfError = "Could not load the permit PDFs received."; return; }
-        pdfs = res.data || [];
+        if (res.error) { allPdfs = []; pickState(); pdfError = "Could not load the permit PDFs received."; return; }
+        allPdfs = res.data || [];
+        pickState();
         pdfError = "";
-      }).catch(function () { pdfs = []; pdfError = "Could not load the permit PDFs received."; });
+      }).catch(function () { allPdfs = []; pickState(); pdfError = "Could not load the permit PDFs received."; });
   }
 
   function load() {
     if (!window.STLLocalApi || !window.STLLocalApi.available || !window.STLLocalApi.available()) {
-      error = "Sign in, then open Studio again so Oklahoma can load.";
+      error = "Sign in, then open Studio again so this page can load.";
       loading = false;
       render();
       return;
@@ -528,18 +549,19 @@
     render();
     var reports = window.STLLocalApi.get("/api/permitpath-diagnostics?days=" + FETCH_DAYS).then(function (res) {
       if (!res.ok) {
-        rows = [];
-        error = (res.data && res.data.error) || "Could not load Oklahoma reports.";
+        allRows = []; pickState();
+        error = (res.data && res.data.error) || "Could not load the reports.";
         return;
       }
-      rows = ((res.data && res.data.rows) || []).filter(function (r) {
-        return r.state === "ok" && (r.kind === "import" || r.kind === "ok_beta");
+      allRows = ((res.data && res.data.rows) || []).filter(function (r) {
+        return (r.state === "ok" || r.state === "la") && (r.kind === "import" || r.kind === "ok_beta");
       }).sort(function (a, b) { return String(a.created_at) < String(b.created_at) ? 1 : -1; });
+      pickState();
       truncated = !!(res.data && res.data.truncated);
       error = "";
     }).catch(function (err) {
-      rows = [];
-      error = (err && err.message) || "Could not load Oklahoma reports.";
+      allRows = []; pickState();
+      error = (err && err.message) || "Could not load the reports.";
     });
     Promise.all([reports, loadPdfs()]).then(function () {
       loading = false;

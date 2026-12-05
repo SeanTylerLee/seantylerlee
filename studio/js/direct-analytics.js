@@ -44,7 +44,8 @@
     ["va", "Virginia"],
     ["ga", "Georgia"],
     ["ky", "Kentucky"],
-    ["ok", "Oklahoma (beta)"]
+    ["ok", "Oklahoma (beta)"],
+    ["la", "Louisiana (beta)"]
   ];
 
   function importCount(row, kind, code) {
