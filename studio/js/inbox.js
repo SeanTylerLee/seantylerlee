@@ -6,6 +6,7 @@
     { id: "release_notify", title: "Notify me" },
     { id: "quote", title: "Quote" },
     { id: "permit_sample", title: "Permit sample" },
+    { id: "okpdf_upload", title: "OKPDF Upload" },
     { id: "haulpath_report", title: "Haul Path report" },
     { id: "fleet_replace", title: "Code replacement" },
     { id: "fleet_reset", title: "Fleet password reset" },
@@ -327,7 +328,7 @@
       var label = trim(item.name) || trim(item.email) || (draft && draft.number) || "Message";
       var extra = item.source === "quote"
         ? money((draft && draft.total != null) ? draft.total : quotePayload(item).total)
-        : (item.source === "permit_sample"
+        : (item.source === "permit_sample" || item.source === "okpdf_upload"
           ? (filesOf(item).length === 1 ? "1 file" : filesOf(item).length + " files")
           : "");
       var snip = snippet(item.message);
