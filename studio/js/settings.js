@@ -19,8 +19,6 @@
   var defaultSectionReady = false;
   var depositPercent = DEFAULT_DEPOSIT;
   var validDays = DEFAULT_QUOTE_DAYS;
-  var vendorDraft = "";
-  var bucketDraft = "";
   var connections = null;
   var backingUp = false;
 
@@ -147,8 +145,6 @@
     var startEl = el("default-section");
     var depositEl = el("deposit");
     var daysEl = el("quote-days");
-    var vendorEl = el("vendor");
-    var bucketEl = el("bucket");
     if (rateEl) {
       var n = Number(rateEl.value);
       mileageRate = Number.isFinite(n) && n >= 0 ? n : mileageRate;
@@ -166,8 +162,6 @@
       var days = Number(daysEl.value);
       validDays = Number.isFinite(days) && days >= 1 ? days : validDays;
     }
-    if (vendorEl) vendorDraft = vendorEl.value || "";
-    if (bucketEl) bucketDraft = bucketEl.value || "";
   }
 
   function statusDot(ok) {
@@ -180,10 +174,6 @@
     }
     var rows = [
       ["Mercury bank", !!connections.mercury],
-      ["App Store Connect", !!connections.asc],
-      ["Apple vendor number", !!connections.vendor],
-      ["Google Play service account", !!connections.play],
-      ["Play report bucket", !!connections.bucket],
       ["Permit Path announcements", !!connections.permitpath],
       ["Pilot Car 4 Hire announcements", !!connections.pc4h],
       ["Haul Path states", !!connections.haulpath]
@@ -263,15 +253,6 @@
       "</div>" +
 
       '<div class="ops-card">' +
-        "<h3>Store report IDs</h3>" +
-        '<p class="sub">Needed for Subscribed totals. Apple vendor number is from App Store Connect → Payments and Financial Reports. Play bucket is the pubsite Cloud Storage URI from Play Console → Download reports.</p>' +
-        '<div class="ops-field"><label>Apple vendor number</label>' +
-          '<input data-el="vendor" type="text" inputmode="numeric" autocomplete="off" value="' + esc(vendorDraft) + '" placeholder="8-digit vendor number" /></div>' +
-        '<div class="ops-field"><label>Google Play report bucket</label>' +
-          '<input data-el="bucket" type="text" autocomplete="off" value="' + esc(bucketDraft) + '" placeholder="gs://pubsite_prod_rev_…" /></div>' +
-      "</div>" +
-
-      '<div class="ops-card">' +
         "<h3>Connections</h3>" +
         '<p class="sub">Keys live in this Mac’s <code>secrets/</code> folder and sync to your Studio account when you open Studio signed in locally.</p>' +
         connectionRows() +
@@ -289,7 +270,7 @@
 
       '<div class="ops-card">' +
         "<h3>Backup Log</h3>" +
-        '<p class="sub">Download a zip: a restore guide PDF (one menu per page), receipts, company documents, app icons, notification photos, and the Secrets folder. Keep it private — it has passwords and API keys.</p>' +
+        '<p class="sub">Download a zip: a restore guide PDF (one menu per page), every Studio record and file, a copy of the Permit Path, Pilot Car 4 Hire, and Haul Path databases, and the Secrets folder. Keep it private — it has passwords and API keys.</p>' +
         '<div class="ops-actions">' +
           '<button class="btn btn-primary" type="button" data-el="backup-log"' + (backingUp ? " disabled" : "") + ">" +
             (backingUp ? "Building backup…" : "Backup Log") +
@@ -308,7 +289,7 @@
   }
 
   function bind() {
-    ["mileage-rate", "tax-reserve", "default-section", "deposit", "quote-days", "vendor", "bucket"].forEach(function (name) {
+    ["mileage-rate", "tax-reserve", "default-section", "deposit", "quote-days"].forEach(function (name) {
       var node = el(name);
       if (!node) return;
       node.oninput = markDirty;
@@ -392,36 +373,6 @@
     return db.from("studio_settings").upsert(row, { onConflict: "user_id,key" });
   }
 
-  function saveStoreIds() {
-    var api = window.STLLocalApi;
-    if (!api || !api.available()) return Promise.resolve();
-    var jobs = [];
-    var vendor = vendorDraft.trim();
-    var bucket = bucketDraft.trim();
-    jobs.push(api.post("/api/subscriptions/vendor", { vendorNumber: vendor }).then(function (res) {
-        if (!res.ok) throw new Error((res.data && res.data.error) || "Could not save vendor number.");
-        var digits = vendor.replace(/\D/g, "");
-        if (db && api.isLocal && api.isLocal()) {
-          return db.auth.getUser().then(function (auth) {
-            var user = auth.data && auth.data.user;
-            if (!user) return;
-            return db.from("studio_secrets").update({ asc_vendor_number: digits }).eq("user_id", user.id);
-          }).catch(function () {});
-        }
-      }));
-    jobs.push(api.post("/api/subscriptions/play-bucket", { bucket: bucket }).then(function (res) {
-        if (!res.ok) throw new Error((res.data && res.data.error) || "Could not save Play bucket.");
-        if (db && api.isLocal && api.isLocal()) {
-          return db.auth.getUser().then(function (auth) {
-            var user = auth.data && auth.data.user;
-            if (!user) return;
-            return db.from("studio_secrets").update({ play_gcs_bucket: bucket }).eq("user_id", user.id);
-          }).catch(function () {});
-        }
-      }));
-    return Promise.all(jobs);
-  }
-
   function applyLive() {
     if (window.STLMileage && typeof window.STLMileage.applyRate === "function") {
       window.STLMileage.applyRate(mileageRate);
@@ -449,8 +400,7 @@
         upsertSetting(uid, "mileage_rate", mileageRate),
         upsertSetting(uid, "tax_reserve_percent", taxReserve),
         upsertSetting(uid, "default_section", defaultSection),
-        db.from("studio_pricing_settings").upsert(bill, { onConflict: "user_id" }),
-        saveStoreIds()
+        db.from("studio_pricing_settings").upsert(bill, { onConflict: "user_id" })
       ]);
     }).then(function (results) {
       saving = false;
@@ -496,52 +446,37 @@
     if (api && api.isLocal && api.isLocal()) {
       return api.get("/api/export-secrets").then(function (res) {
         var d = (res && res.data) || {};
-        vendorDraft = vendorDraft || d.asc_vendor_number || "";
-        bucketDraft = bucketDraft || d.play_gcs_bucket || "";
         connections = {
           mercury: !!d.mercury_token,
-          asc: !!(d.asc_private_key && d.asc_key_id && d.asc_issuer_id),
-          vendor: !!d.asc_vendor_number,
-          play: !!d.play_service_account_json,
-          bucket: !!d.play_gcs_bucket,
           permitpath: !!(d.permitpath_service_role_key && d.permitpath_supabase_url),
           pc4h: !!(d.pilotcar4hire_service_role_key && d.pilotcar4hire_supabase_url),
           haulpath: !!(d.haulpath_service_role_key && d.haulpath_supabase_url)
         };
       }).catch(function () {
         connections = {
-          mercury: false, asc: false, vendor: false, play: false,
-          bucket: false, permitpath: false, pc4h: false, haulpath: false
+          mercury: false, permitpath: false, pc4h: false, haulpath: false
         };
       });
     }
     if (!db) {
       connections = {
-        mercury: false, asc: false, vendor: false, play: false,
-        bucket: false, permitpath: false, pc4h: false, haulpath: false
+        mercury: false, permitpath: false, pc4h: false, haulpath: false
       };
       return Promise.resolve();
     }
     return db.from("studio_secrets").select(
-      "mercury_token,asc_issuer_id,asc_key_id,asc_private_key,asc_vendor_number,play_service_account_json,play_gcs_bucket,permitpath_service_role_key,permitpath_supabase_url,pilotcar4hire_service_role_key,pilotcar4hire_supabase_url,haulpath_service_role_key,haulpath_supabase_url"
+      "mercury_token,permitpath_service_role_key,permitpath_supabase_url,pilotcar4hire_service_role_key,pilotcar4hire_supabase_url,haulpath_service_role_key,haulpath_supabase_url"
     ).limit(1).maybeSingle().then(function (res) {
       var d = (res && res.data) || {};
-      vendorDraft = vendorDraft || d.asc_vendor_number || "";
-      bucketDraft = bucketDraft || d.play_gcs_bucket || "";
       connections = {
         mercury: !!d.mercury_token,
-        asc: !!(d.asc_private_key && d.asc_key_id && d.asc_issuer_id),
-        vendor: !!d.asc_vendor_number,
-        play: !!d.play_service_account_json,
-        bucket: !!d.play_gcs_bucket,
         permitpath: !!(d.permitpath_service_role_key && d.permitpath_supabase_url),
         pc4h: !!(d.pilotcar4hire_service_role_key && d.pilotcar4hire_supabase_url),
         haulpath: !!(d.haulpath_service_role_key && d.haulpath_supabase_url)
       };
     }).catch(function () {
       connections = {
-        mercury: false, asc: false, vendor: false, play: false,
-        bucket: false, permitpath: false, pc4h: false, haulpath: false
+        mercury: false, permitpath: false, pc4h: false, haulpath: false
       };
     });
   }

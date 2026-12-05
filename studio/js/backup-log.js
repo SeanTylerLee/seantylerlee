@@ -11,8 +11,20 @@
     "app_notifications", "studio_clients", "studio_leads", "client_projects",
     "project_logins", "project_costs", "project_hour_entries", "project_issues",
     "project_handoff_items", "meeting_logs", "billing_documents", "studio_notes",
-    "studio_pricing_items", "studio_pricing_settings", "studio_secrets", "direct_app_watch", "sop_guides"
+    "studio_pricing_items", "studio_pricing_settings", "studio_secrets", "direct_app_watch"
   ];
+
+  // Left over from menus that were removed from Studio. Not copied.
+  var SKIP_TABLES = ["sop_guides"];
+  var SKIP_SECRETS = ["asc_issuer_id", "asc_key_id", "asc_private_key", "asc_vendor_number", "play_gcs_bucket", "play_service_account_json"];
+
+  function withoutOldSecrets(row) {
+    var out = {};
+    Object.keys(row || {}).forEach(function (key) {
+      if (SKIP_SECRETS.indexOf(key) < 0) out[key] = row[key];
+    });
+    return out;
+  }
 
   // Apps with their own database. Every table and sign-in account is copied.
   var APP_DATABASES = [
@@ -60,7 +72,7 @@
   function loadStudioExtras(db, pack, onStatus) {
     onStatus("Checking for new Studio tables…");
     return backupPost("tables", { app: "studio" }).then(function (data) {
-      return inOrder((data.tables || []).filter(function (t) { return TABLES.indexOf(t.name) < 0; }), function (t) {
+      return inOrder((data.tables || []).filter(function (t) { return TABLES.indexOf(t.name) < 0 && SKIP_TABLES.indexOf(t.name) < 0; }), function (t) {
         if (t.remote) {
           return remoteTable("studio", t.name).then(function (rows) { pack.tables[t.name] = rows; }).catch(function (err) {
             pack.failed.push({ table: t.name, error: err.message });
@@ -73,7 +85,7 @@
       }).then(function () {
         // haulpath_states comes from the Haul Path database instead.
         (data.tables || []).forEach(function (t) {
-          if (t.name === "haulpath_states" || t.count == null || tableError(pack, t.name)) return;
+          if (t.name === "haulpath_states" || SKIP_TABLES.indexOf(t.name) >= 0 || t.count == null || tableError(pack, t.name)) return;
           var got = (pack.tables[t.name] || []).length;
           if (got < t.count) pack.failed.push({ table: t.name, error: "Got " + got + " of " + t.count + " rows." });
         });
@@ -350,9 +362,10 @@
       if (tos.error) failed.push({ table: "tos_acceptances", error: tos.error });
       if (haulpath.error) failed.push({ table: "haulpath_states", error: haulpath.error });
       else tables.haulpath_states = haulpath.rows || [];
+      tables.studio_secrets = (tables.studio_secrets || []).map(withoutOldSecrets);
       return {
         tables: tables,
-        secrets: extra[0] || {},
+        secrets: withoutOldSecrets(extra[0]),
         email: extra[1] || "",
         tosAcceptances: tos.rows || [],
         runningAds: extra[4] || { haulpath: "", pc4h: "" },
@@ -454,6 +467,8 @@
         ["02-Studio-Data.json", "Full copy of every Studio row"],
         ["03-TOS-Accepted.json", "Every terms acceptance with IP"],
         ["03-TOS-Accepted.txt", "List of people, then the terms they accepted"],
+        ["04-Backup-Report.txt", "Row counts for every table and anything that failed"],
+        ["App-Databases/", "Every table and sign-in account of Permit Path, Pilot Car 4 Hire, and Haul Path"],
         ["Secrets/", "stl-studio/secrets/ on this Mac"],
         ["Company-Documents/", "Business Info documents"],
         ["Receipts/Expenses/", "Expense proofs"],
@@ -1400,9 +1415,7 @@
       ["Mileage rate", setting(rows, "mileage_rate", "")],
       ["Tax reserve %", setting(rows, "tax_reserve_percent", "")],
       ["Deposit %", bill.deposit_percent],
-      ["Quote valid days", bill.valid_days],
-      ["Apple vendor number", s.asc_vendor_number ? "In Secrets/asc_vendor_number.txt" : "Missing"],
-      ["Play report bucket", s.play_gcs_bucket ? "In Secrets/play_gcs_bucket.txt" : "Missing"]
+      ["Quote valid days", bill.valid_days]
     ]);
     var known = { default_section: true, mileage_rate: true, tax_reserve_percent: true };
     var extra = rows.filter(function (r) { return r && r.key && !known[r.key]; });
@@ -1413,10 +1426,6 @@
     pdf.heading("Keys on file (use the Secrets folder)", 12);
     filled(pdf, [
       ["Mercury token", s.mercury_token ? "In Secrets/mercury.token" : "Missing"],
-      ["App Store Connect key", s.asc_private_key ? "In Secrets/asc_private_key.p8" : "Missing"],
-      ["ASC issuer ID", s.asc_issuer_id ? "In Secrets/asc_issuer_id.txt" : "Missing"],
-      ["ASC key ID", s.asc_key_id ? "In Secrets/asc_key_id.txt" : "Missing"],
-      ["Play service account", s.play_service_account_json ? "In Secrets/play_service_account.json" : "Missing"],
       ["Permit Path announcements", s.permitpath_service_role_key ? "In Secrets/" : "Missing"],
       ["Pilot Car 4 Hire announcements", s.pilotcar4hire_service_role_key ? "In Secrets/" : "Missing"],
       ["Haul Path states", s.haulpath_service_role_key ? "In Secrets/" : "Missing"]
@@ -1657,8 +1666,8 @@
     inbox(pdf, pack);
     emails(pdf, pack);
     notifications(pdf, pack);
-    skipPage(pdf, "Permit Path Admin", "Users, subscriptions, and deletions stay in the Permit Path database. This zip keeps the keys that reconnect that screen. It does not copy those accounts.");
-    skipPage(pdf, "PC4H Admin", "Pilots, listings, and handoffs stay in the Pilot Car 4 Hire database. This zip keeps the keys that reconnect that screen. It does not copy those accounts.");
+    skipPage(pdf, "Permit Path Admin", "A live screen. It comes back when the Permit Path keys from Secrets/ are in place. Every Permit Path table and sign-in account is copied in App-Databases/Permit-Path/.");
+    skipPage(pdf, "PC4H Admin", "A live screen. It comes back when the Pilot Car 4 Hire keys from Secrets/ are in place. Every Pilot Car 4 Hire table and sign-in account is copied in App-Databases/Pilot-Car-4-Hire/.");
     clients(pdf, pack);
     if ((pack.tables.studio_leads || []).length || tableError(pack, "studio_leads")) leads(pdf, pack);
     projects(pdf, pack);
@@ -1803,12 +1812,6 @@
 
   var SECRET_FILES = {
     mercury_token: "mercury.token",
-    asc_issuer_id: "asc_issuer_id.txt",
-    asc_key_id: "asc_key_id.txt",
-    asc_private_key: "asc_private_key.p8",
-    asc_vendor_number: "asc_vendor_number.txt",
-    play_gcs_bucket: "play_gcs_bucket.txt",
-    play_service_account_json: "play_service_account.json",
     permitpath_supabase_url: "permitpath_supabase_url.txt",
     permitpath_service_role_key: "permitpath_service_role_key.txt",
     pilotcar4hire_supabase_url: "pilotcar4hire_supabase_url.txt",
