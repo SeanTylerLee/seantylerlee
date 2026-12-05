@@ -223,10 +223,10 @@
     var count = function (step) { return list.filter(function (r) { return r.kind === "ok_beta" && r.step === step; }).length; };
     var built = imports.filter(function (r) { return r.outcome === "ok"; }).length;
     var steps = [
-      ["Tapped " + stateName() + " (saw the beta warning)", count("notice_shown")],
-      ["Accepted the warning", count("notice_accepted")],
+      ["Tapped " + stateName(), count("notice_shown")],
       ["Chose a PDF or scanned the QR code", count("pdf_chosen") + count("qr_scanned")],
       ["Route was built", built],
+      ["Accepted the beta warning (shown after the import)", count("notice_accepted")],
       ["Pressed Go", count("go_pressed") + count("go_pressed_edited")]
     ];
     var first = steps[0][1];
