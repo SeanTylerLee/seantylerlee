@@ -48,6 +48,9 @@
     share_declined: "Left the box unticked",
     share_cancelled: "Cancelled at the send-permits card",
     pdf_chosen: "Chose a PDF",
+    qr_chosen: "Opened the QR scanner",
+    qr_scanned: "Scanned the permit's QR code",
+    method_cancelled: "Cancelled at upload-or-scan",
     go_pressed: "Pressed Go on a beta route",
     go_pressed_edited: "Pressed Go on a beta route they edited",
     edit_opened: "Unlocked Edit Imported Route",
@@ -222,7 +225,7 @@
     var steps = [
       ["Tapped " + stateName() + " (saw the beta warning)", count("notice_shown")],
       ["Accepted the warning", count("notice_accepted")],
-      ["Chose a PDF", count("pdf_chosen")],
+      ["Chose a PDF or scanned the QR code", count("pdf_chosen") + count("qr_scanned")],
       ["Route was built", built],
       ["Pressed Go", count("go_pressed") + count("go_pressed_edited")]
     ];
@@ -234,7 +237,7 @@
       return "<tr><td>" + esc(s[0]) + "</td><td>" + s[1] + "</td><td>" + (i ? share(s[1], prev) : "—") + "</td><td>" + share(s[1], first) + "</td></tr>";
     }).join("");
     var side = "Cancelled at the warning: " + count("notice_cancelled") +
-      ". Send-permits card: ticked " + count("share_ticked") + ", left unticked " + count("share_declined") + ", cancelled " + count("share_cancelled") + ".";
+      ". PDF uploads: " + count("pdf_chosen") + ", QR scans: " + count("qr_scanned") + ". Send-permits card: ticked " + count("share_ticked") + ", left unticked " + count("share_declined") + ", cancelled " + count("share_cancelled") + ".";
     return table("Upload steps", side, ["Step", "Times", "Of the step before", "Of everyone who tapped " + stateName()], body);
   }
 
