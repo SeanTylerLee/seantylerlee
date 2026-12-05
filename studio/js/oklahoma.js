@@ -35,8 +35,12 @@
     share_declined: "Left the box unticked",
     share_cancelled: "Cancelled at the send-permits card",
     pdf_chosen: "Chose a PDF",
-    go_pressed: "Pressed Go on an Oklahoma route"
+    go_pressed: "Pressed Go on an Oklahoma route",
+    go_pressed_edited: "Pressed Go on an Oklahoma route they edited",
+    edit_opened: "Unlocked Edit Imported Route",
+    route_edited: "Redrew part of the route"
   };
+  function isGo(r) { return r.kind === "ok_beta" && (r.step === "go_pressed" || r.step === "go_pressed_edited"); }
 
   function el(name) { return root ? root.querySelector('[data-el="' + name + '"]') : null; }
   function esc(value) {
@@ -177,7 +181,9 @@
       if (x.shared === true) sharing += 1;
       if (kind === "full" && gapIsBig(r)) bigGap += 1;
     });
-    var go = list.filter(function (r) { return r.kind === "ok_beta" && r.step === "go_pressed"; }).length;
+    var go = list.filter(isGo).length;
+    var goEdited = list.filter(function (r) { return r.kind === "ok_beta" && r.step === "go_pressed_edited"; }).length;
+    var edits = list.filter(function (r) { return r.kind === "ok_beta" && r.step === "route_edited"; });
     var known = full + red + fail;
     return '<div class="diag-tiles">' +
       tile("Uploads", String(imports.length), countInstalls(imports) + " phones", "") +
@@ -185,7 +191,8 @@
       tile("Built with red", String(red), pct(red, known) + " of " + known, red ? "bad" : "") +
       tile("Did not build", String(fail), pct(fail, known) + " of " + known, fail ? "bad" : "") +
       tile("No red but miles are off", String(bigGap), "over 1 mile and 1%", bigGap ? "bad" : "") +
-      tile("Pressed Go", String(go), "on Oklahoma routes", "") +
+      tile("Pressed Go", String(go), goEdited + " on a route they edited", "") +
+      tile("Route edits", String(edits.length), countInstalls(edits) + " phones", edits.length ? "bad" : "") +
       tile("PDFs received", String(mail.length), sharing + " uploads had sending on", "") +
       tile("Mapbox requests", requests.toLocaleString(), detailed ? one(requests / detailed) + " per upload" : "", "") +
       (plain ? tile("Built, no detail", String(plain), "older app version", "") : "") +
@@ -200,7 +207,7 @@
       ["Accepted the warning", count("notice_accepted")],
       ["Chose a PDF", count("pdf_chosen")],
       ["Route was built", built],
-      ["Pressed Go", count("go_pressed")]
+      ["Pressed Go", count("go_pressed") + count("go_pressed_edited")]
     ];
     var first = steps[0][1];
     var body = steps.map(function (s, i) {
@@ -264,6 +271,24 @@
     return table("Did not build", "Newest first.", ["When", "Phone", "Reason", "Message the driver saw", "Stopped at", "File", "PDF", "App"], body);
   }
 
+  // Drivers fixing a route by hand: each edit marks a place where the import was wrong.
+  function editsHtml(list) {
+    var edits = list.filter(function (r) { return r.kind === "ok_beta" && r.step === "route_edited"; });
+    var opened = list.filter(function (r) { return r.kind === "ok_beta" && r.step === "edit_opened"; }).length;
+    if (!edits.length && !opened) return "";
+    var body = edits.map(function (r) {
+      var x = extra(r);
+      return "<tr><td>" + esc(when(r.created_at)) + "</td><td>" + phoneButton(r.install_id) + "</td>" +
+        '<td class="diag-left">' + esc(x.steps || "—") + "</td>" +
+        "<td>" + one(x.old_mi) + "</td><td>" + one(x.new_mi) + "</td>" +
+        "<td>" + num(x.edits) + "</td><td>" + esc(r.app_version) + "</td></tr>";
+    }).join("");
+    if (!body) body = '<tr><td class="diag-left" colspan="7">Nobody has redrawn a stretch yet.</td></tr>';
+    return table("Routes drivers edited by hand",
+      "Edit Imported Route was unlocked " + opened + " times. Each row is one stretch a driver redrew: the step numbers show where the import was wrong.",
+      ["When", "Phone", "Permit steps touched", "Miles replaced", "New miles", "Edits on that route so far", "App"], body);
+  }
+
   function whyHtml(imports) {
     var totals = {}, permits = {};
     imports.forEach(function (r) {
@@ -308,7 +333,7 @@
     var by = {};
     var touch = function (r) {
       if (!r.install_id) return null;
-      if (!by[r.install_id]) by[r.install_id] = { id: r.install_id, full: 0, red: 0, plain: 0, fail: 0, go: 0, sharing: null, last: "", version: "", model: "", paid: false };
+      if (!by[r.install_id]) by[r.install_id] = { id: r.install_id, full: 0, red: 0, plain: 0, fail: 0, go: 0, edits: 0, sharing: null, last: "", version: "", model: "", paid: false };
       var p = by[r.install_id];
       if (String(r.created_at) > p.last) { p.last = String(r.created_at); p.version = r.app_version; p.model = r.device_model; p.paid = !!r.is_paid; }
       return p;
@@ -322,7 +347,8 @@
     list.forEach(function (r) {
       if (r.kind !== "ok_beta") return;
       var p = touch(r);
-      if (p && r.step === "go_pressed") p.go += 1;
+      if (p && isGo(r)) p.go += 1;
+      if (p && r.step === "route_edited") p.edits += 1;
     });
     var phones = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return a.last < b.last ? 1 : -1; });
     if (!phones.length) return "";
@@ -332,12 +358,13 @@
         '<td class="' + (p.red ? "diag-bad" : "") + '">' + p.red + "</td>" +
         '<td class="' + (p.fail ? "diag-bad" : "") + '">' + p.fail + "</td>" +
         "<td>" + p.go + "</td>" +
+        '<td class="' + (p.edits ? "diag-bad" : "") + '">' + p.edits + "</td>" +
         "<td>" + (p.sharing === true ? "On" : (p.sharing === false ? "Off" : "—")) + "</td>" +
         "<td>" + (p.paid ? "Paid" : "Free") + "</td>" +
         "<td>" + esc(when(p.last)) + "</td><td>" + esc(p.version) + "</td><td>" + esc(p.model) + "</td></tr>";
     }).join("");
     return table("Phones using Oklahoma", "Click a phone to open its full profile and message that user.",
-      ["Phone", "Uploads", "Built full", "With red", "Did not build", "Pressed Go", "Sends PDFs", "User", "Last seen", "App", "Phone model"], body);
+      ["Phone", "Uploads", "Built full", "With red", "Did not build", "Pressed Go", "Route edits", "Sends PDFs", "User", "Last seen", "App", "Phone model"], body);
   }
 
   function repeatsHtml(imports) {
@@ -453,7 +480,7 @@
     }
     if (content) {
       content.innerHTML = tilesHtml(imports, list, mail) + funnelHtml(list, imports) +
-        redHtml(imports) + gapHtml(imports) + failHtml(imports) + whyHtml(imports) +
+        redHtml(imports) + editsHtml(list) + gapHtml(imports) + failHtml(imports) + whyHtml(imports) +
         phonesHtml(imports, list) + repeatsHtml(imports) + pdfsHtml(mail, imports) +
         daysHtml(imports) + versionsHtml(imports) + allHtml(imports);
     }
