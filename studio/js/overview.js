@@ -562,7 +562,7 @@
       if (backupStale()) {
         html += '<div class="ov-section"><h3>Backup</h3>';
         html += row(
-          backupDays() == null ? "No Backup Log yet" : "Backup Log is " + backupDays() + " days old",
+          backupDays() == null ? "No backup yet" : "Backup is " + backupDays() + " days old",
           "Download a zip from Settings. Studio nags after 30 days.",
           "#5A6578",
           "settings"

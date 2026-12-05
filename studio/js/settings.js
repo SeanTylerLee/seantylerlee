@@ -269,11 +269,11 @@
       "</div>" +
 
       '<div class="ops-card">' +
-        "<h3>Backup Log</h3>" +
-        '<p class="sub">Download a zip: a restore guide PDF (one menu per page), every Studio record and file, a copy of the Permit Path, Pilot Car 4 Hire, and Haul Path databases, and the Secrets folder. Keep it private — it has passwords and API keys.</p>' +
+        "<h3>Backup</h3>" +
+        '<p class="sub">Press Backup on your Mac. It saves everything into a new dated folder on the Desktop, inside <strong>studio backups</strong>: all the code, the secrets and API keys, the Android signing keys, your Desktop and Documents, and every record, account, and uploaded file from Studio, Permit Path, Pilot Car 4 Hire, and Haul Path. Then drag that folder onto your storage device. Keep it private.</p>' +
         '<div class="ops-actions">' +
           '<button class="btn btn-primary" type="button" data-el="backup-log"' + (backingUp ? " disabled" : "") + ">" +
-            (backingUp ? "Building backup…" : "Backup Log") +
+            (backingUp ? "Backing up…" : "Backup") +
           "</button>" +
         "</div>" +
       "</div>" +
@@ -337,34 +337,55 @@
     };
   }
 
+  // A Mac computer, not a phone or tablet. Only the Mac can copy code, keys, and files.
+  function onMac() {
+    return /Mac/i.test(navigator.platform || "") && !(navigator.maxTouchPoints > 1);
+  }
+
+  function backupDone(ok, msg) {
+    backingUp = false;
+    if (root) render();
+    showMsg(msg, ok);
+  }
+
   function runBackup() {
     if (backingUp) return;
-    if (!window.STLBackupLog || typeof window.STLBackupLog.download !== "function") {
-      showMsg("Backup Log is missing. Refresh the page.", false);
+    if (!db) { showMsg("Sign in first.", false); return; }
+    if (!onMac()) {
+      showMsg("Backup runs on your Mac. Open Studio on the Mac and press Backup there.", false);
       return;
     }
     backingUp = true;
     var btn = el("backup-log");
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "Building backup…";
+      btn.textContent = "Backing up…";
     }
-    showMsg("Building Backup Log…", true);
-    window.STLBackupLog.download(db, {
-      onStatus: function (msg) { showMsg(msg || "Building Backup Log…", true); }
-    }).then(function (done) {
-      backingUp = false;
-      if (root) render();
-      if (done && done.problems) {
-        showMsg("Backup downloaded, but " + done.problems + " item" + (done.problems === 1 ? "" : "s") + " could not be copied. Open 04-Backup-Report.txt in the zip.", false);
-      } else {
-        showMsg("Backup downloaded. Everything was copied: " + (done ? done.rows.toLocaleString() + " rows and " + done.files + " files." : "done."), true);
-      }
-    }).catch(function (err) {
-      backingUp = false;
-      if (root) render();
-      showMsg((err && err.message) || "Could not build Backup Log.", false);
-    });
+    showMsg("Starting the backup on this Mac…", true);
+    var run = "b" + Date.now();
+    var started = Date.now();
+    var seen = false;
+    // Opens Studio Backup.app on this Mac, which does the copying.
+    window.location.href = "stlstudio-backup://run?id=" + run;
+
+    function check() {
+      if (!backingUp) return;
+      db.from("studio_settings").select("value").eq("key", "mac_backup").maybeSingle().then(function (res) {
+        var info = {};
+        try { info = JSON.parse((res.data && res.data.value) || "{}"); } catch (err) { info = {}; }
+        if (info.run === run) {
+          seen = true;
+          if (info.state === "done") return backupDone(true, info.text || "Backup finished.");
+          if (info.state === "problems") return backupDone(false, info.text || "Backup finished with problems.");
+          showMsg(info.text || "Backing up…", true);
+        } else if (!seen && Date.now() - started > 45000) {
+          return backupDone(false, "The backup did not start. If the Mac asked to open Studio Backup, press Allow and try again. On a new Mac, run stl-studio/tools/install-backup-helper.sh once.");
+        }
+        if (Date.now() - started > 45 * 60000) return backupDone(false, "The backup is taking too long. Look in Desktop / studio backups for BACKUP-REPORT.txt.");
+        setTimeout(check, 3000);
+      }).catch(function () { setTimeout(check, 5000); });
+    }
+    setTimeout(check, 3000);
   }
 
   function upsertSetting(uid, key, value) {
