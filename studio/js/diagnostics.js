@@ -34,7 +34,8 @@
     purchase: "Purchase",
     crash: "Crash",
     location: "Location setting",
-    mapbox_usage: "Mapbox requests"
+    mapbox_usage: "Mapbox requests",
+    ok_beta: "Oklahoma upload steps"
   };
 
   var STATE_NAME = {
