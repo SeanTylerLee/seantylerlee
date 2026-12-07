@@ -403,10 +403,14 @@
           '<summary class="direct-section-title">Imports by state</summary>' +
           '<div data-el="state-imports"></div>' +
         "</details>" +
-        '<h3 class="direct-section-title">Star rating <span class="direct-star-avg" data-el="star-avg"></span></h3>' +
-        '<div data-el="review-stats"></div>' +
-        '<h3 class="direct-section-title">App versions</h3>' +
-        '<div data-el="versions"></div>' +
+        '<details class="direct-fold">' +
+          '<summary class="direct-section-title">Star rating <span class="direct-star-avg" data-el="star-avg"></span></summary>' +
+          '<div data-el="review-stats"></div>' +
+        "</details>" +
+        '<details class="direct-fold">' +
+          '<summary class="direct-section-title">App versions</summary>' +
+          '<div data-el="versions"></div>' +
+        "</details>" +
         '<h3 class="direct-section-title">By day</h3>' +
         '<div data-el="days"></div>' +
         '<div class="tos-subtabs" data-el="filters"></div>' +
