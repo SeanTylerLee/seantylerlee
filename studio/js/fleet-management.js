@@ -405,8 +405,15 @@
               '<button type="button" class="btn btn-ghost" data-save-note="' + esc(seat.id) + '">Save</button>' +
             "</div>" +
           "</td>" +
-          '<td><span class="fleet-seat-status">' + esc(where) + "</span></td>" +
+          '<td><span class="fleet-seat-status">' + esc(where) + "</span>" +
+            (seat.install_id
+              ? '<button type="button" class="fleet-install-id" data-copy-install="' + esc(seat.install_id) + '" title="The phone this code is on. Click to copy the install ID.">' + esc(seat.install_id) + "</button>"
+              : "") +
+          "</td>" +
           '<td class="fleet-seat-actions">' +
+            (seat.install_id
+              ? '<button type="button" class="btn" data-open-profile="' + esc(seat.install_id) + '" title="Everything about the phone this code is on">Profile</button>'
+              : "") +
             replaceBtn +
             '<button type="button" class="btn btn-ghost" data-copy="' + esc(seat.code || "") + '">Copy</button>' +
             '<button type="button" class="btn btn-ghost" data-seat="' + esc(seat.id) + '" data-seat-active="' + (seat.active === false ? "1" : "0") + '">' +
@@ -560,6 +567,21 @@
         var key = node.getAttribute("data-fold") || "";
         if (key) folds[key] = node.open;
       });
+    });
+    root.querySelectorAll("[data-open-profile]").forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute("data-open-profile") || "";
+        if (id && window.STLInstallProfile && window.STLInstallProfile.open) window.STLInstallProfile.open(id);
+      };
+    });
+    root.querySelectorAll("[data-copy-install]").forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute("data-copy-install") || "";
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(id);
+        notice = id ? "Copied install ID" : "";
+        error = "";
+        render();
+      };
     });
     root.querySelectorAll("[data-copy]").forEach(function (btn) {
       btn.onclick = function () {
