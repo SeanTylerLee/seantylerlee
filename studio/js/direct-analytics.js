@@ -399,8 +399,10 @@
         '<h3 class="direct-section-title">At a glance</h3>' +
         '<div class="direct-hero" data-el="totals"></div>' +
         '<div class="direct-boards" data-el="boards"></div>' +
-        '<h3 class="direct-section-title">Imports by state</h3>' +
-        '<div data-el="state-imports"></div>' +
+        '<details class="direct-fold">' +
+          '<summary class="direct-section-title">Imports by state</summary>' +
+          '<div data-el="state-imports"></div>' +
+        "</details>" +
         '<h3 class="direct-section-title">Star rating <span class="direct-star-avg" data-el="star-avg"></span></h3>' +
         '<div data-el="review-stats"></div>' +
         '<h3 class="direct-section-title">App versions</h3>' +

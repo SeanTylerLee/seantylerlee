@@ -1853,3 +1853,5 @@ html.is-phone .direct-note { font-size: 16px; }
 
 .fleet-install-id { display: block; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--muted, #888); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; text-align: left; cursor: pointer; word-break: break-all; }
 .fleet-install-id:hover { text-decoration: underline; }
+
+.direct-fold > summary { cursor: pointer; }
