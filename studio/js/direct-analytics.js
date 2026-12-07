@@ -9,6 +9,8 @@
   var seats = [];
   var fleetError = "";
   var filter = "all";
+  // "" = the usual order; otherwise most to least by miles, imports or days since first open.
+  var sortBy = "";
   var calendarMonth = "";
   var selectedDay = "";
   var loading = false;
@@ -341,6 +343,16 @@
     return match;
   }
 
+  function sortValue(row) {
+    if (sortBy === "miles") return num(row.miles_driven);
+    if (sortBy === "imports") return num(row.imports_pdf) + num(row.imports_qr);
+    if (sortBy === "days") {
+      var first = new Date(row.first_seen || "").getTime();
+      return isNaN(first) ? -1 : Date.now() - first;
+    }
+    return 0;
+  }
+
   function visibleRows() {
     return rows.filter(function (row) {
       if (filter === "fleet") return !!fleetForInstall(row.install_id);
@@ -352,12 +364,23 @@
       if (filter === "watching") return watchFor(row.install_id).watching;
       return true;
     }).sort(function (a, b) {
+      if (sortBy && filter !== "fleet") {
+        var by = sortValue(b) - sortValue(a);
+        if (by) return by;
+      }
       if (filter === "fleet") {
         var left = fleetForInstall(a.install_id) || {};
         var right = fleetForInstall(b.install_id) || {};
         var company = String(left.company || "").localeCompare(String(right.company || ""));
         if (company) return company;
-        return String(left.code || "").localeCompare(String(right.code || ""));
+        var code = String(left.code || "").localeCompare(String(right.code || ""));
+        if (code) return code;
+        // Fleet codes stay grouped by company; the chosen order applies inside each group.
+        if (sortBy) {
+          var inGroup = sortValue(b) - sortValue(a);
+          if (inGroup) return inGroup;
+        }
+        return 0;
       }
       if (filter === "rated") {
         var stars = starPicked(b) - starPicked(a);
@@ -595,7 +618,18 @@
     if (bar) {
       bar.innerHTML = filters.map(function (item) {
         return '<button type="button" class="tos-subtab' + (filter === item[0] ? " is-on" : "") + '" data-filter="' + item[0] + '">' + item[1] + "</button>";
-      }).join("");
+      }).join("") +
+        '<select class="tos-subtab direct-sort' + (sortBy ? " is-on" : "") + '" data-sort aria-label="Sort phones">' +
+        [["", "Sort: usual order"], ["miles", "Sort: miles"], ["imports", "Sort: imports"], ["days", "Sort: days since first"]].map(function (item) {
+          return '<option value="' + item[0] + '"' + (sortBy === item[0] ? " selected" : "") + ">" + item[1] + "</option>";
+        }).join("") + "</select>";
+      var sortBox = bar.querySelector("[data-sort]");
+      if (sortBox) {
+        sortBox.onchange = function () {
+          sortBy = sortBox.value || "";
+          render();
+        };
+      }
       bar.querySelectorAll("[data-filter]").forEach(function (btn) {
         btn.onclick = function () {
           filter = btn.getAttribute("data-filter") || "all";
@@ -946,6 +980,7 @@
       seats = [];
       fleetError = "";
       filter = "all";
+      sortBy = "";
       calendarMonth = "";
       selectedDay = "";
       error = "";

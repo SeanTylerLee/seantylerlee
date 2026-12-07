@@ -143,6 +143,8 @@
   font-weight: 500;
 }
 
+.direct-sort { -webkit-appearance: menulist; appearance: auto; flex: 0 0 auto; cursor: pointer; }
+
 .tos-subtab.is-on {
   background: var(--accent);
   color: #fff;
