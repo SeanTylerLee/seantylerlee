@@ -329,7 +329,7 @@ h3 {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(105deg, rgba(0, 15, 48, 0.45) 0%, rgba(0, 24, 72, 0.18) 46%, rgba(0, 24, 72, 0.08) 100%);
+  background: linear-gradient(105deg, rgba(0, 10, 32, 0.88) 0%, rgba(0, 10, 32, 0.72) 46%, rgba(0, 10, 32, 0.62) 100%);
 }
 
 .home .hero .wrap {
@@ -350,8 +350,10 @@ h3 {
 .home .hero-inner {
   max-width: 36rem;
   padding: 2.35rem 2.4rem 2.15rem;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.66);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 18px;
   box-shadow: 0 22px 50px rgba(0, 15, 48, 0.28);
 }
@@ -975,7 +977,7 @@ h3 {
   }
 
   .home .hero::after {
-    background: linear-gradient(180deg, rgba(0, 15, 48, 0.2) 0%, rgba(0, 15, 48, 0.38) 100%);
+    background: linear-gradient(180deg, rgba(0, 10, 32, 0.66) 0%, rgba(0, 10, 32, 0.8) 100%);
   }
 
   .home .hero-inner {
