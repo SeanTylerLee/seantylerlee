@@ -29,6 +29,8 @@
 
   // Message every phone on chosen iPhone software versions at once.
   var groups = [];
+  var appVersions = [];
+  var groupMode = "app";
   var groupPick = {};
   var groupSubject = "";
   var groupMessage = "";
@@ -36,24 +38,43 @@
   var groupError = "";
   var groupSending = false;
 
-  function groupSection() {
-    var ios = groups.filter(function (g) { return g.platform === "ios"; });
+  // What is ticked right now: the rows to choose from, and how many phones the ticks add up to.
+  function groupChoices() {
+    var rows = groupMode === "app"
+      ? appVersions.map(function (v) {
+          return { key: v.platform + ":" + v.version, label: (v.platform === "ios" ? "iPhone " : "Android ") + v.version, phones: v.phones };
+        })
+      : groups.filter(function (g) { return g.platform === "ios"; }).map(function (g) {
+          return { key: g.major, label: "iOS " + g.major, phones: g.phones };
+        });
     var total = 0;
-    ios.forEach(function (g) { if (groupPick[g.major]) total += g.phones; });
-    var html = '<section class="ip-section"><h3>Message a group of iPhones</h3>' +
-      '<p class="ip-hint">Sends one private message to every iPhone on the software versions you tick. Each driver sees it full screen the next time they open the app and can reply; replies show up in that phone\'s profile. Only phones that have reported to Studio in the last 60 days are counted.</p>';
-    if (!ios.length) html += '<p class="ip-hint">No iPhones found yet.</p>';
+    var picked = [];
+    rows.forEach(function (r) {
+      if (groupPick[r.key]) { total += r.phones; picked.push(r); }
+    });
+    return { rows: rows, total: total, picked: picked };
+  }
+
+  function groupSection() {
+    var choice = groupChoices();
+    var html = '<section class="ip-section"><h3>Message a group of phones</h3>' +
+      '<p class="ip-hint">Sends one private message to every phone in the groups you tick. Each driver sees it full screen the next time they open the app and can reply; replies show up in that phone\'s profile. Only phones that have reported to Studio in the last 60 days are counted, and each phone is counted under the version it last reported from. Phones on Permit Path older than 5.1.1 cannot receive these messages and are not listed.</p>' +
+      '<div class="sw-row">' +
+        '<label class="sw-toggle sw-group"><input type="radio" name="sw-group-mode" data-sw-mode="app"' + (groupMode === "app" ? " checked" : "") + " /> <strong>By Permit Path version</strong></label>" +
+        '<label class="sw-toggle sw-group"><input type="radio" name="sw-group-mode" data-sw-mode="os"' + (groupMode === "os" ? " checked" : "") + " /> <strong>By iPhone software version</strong></label>" +
+      "</div>";
+    if (!choice.rows.length) html += '<p class="ip-hint">No phones found yet.</p>';
     html += '<div class="sw-row">';
-    ios.forEach(function (g) {
-      html += '<label class="sw-toggle sw-group"><input type="checkbox" data-sw-group="' + esc(g.major) + '"' + (groupPick[g.major] ? " checked" : "") + " /> " +
-        "<strong>iOS " + esc(g.major) + "</strong><span>" + g.phones + (g.phones === 1 ? " phone" : " phones") + "</span></label>";
+    choice.rows.forEach(function (r) {
+      html += '<label class="sw-toggle sw-group"><input type="checkbox" data-sw-group="' + esc(r.key) + '"' + (groupPick[r.key] ? " checked" : "") + " /> " +
+        "<strong>" + esc(r.label) + "</strong><span>" + r.phones + (r.phones === 1 ? " phone" : " phones") + "</span></label>";
     });
     html += "</div>" +
       '<div class="ip-compose">' +
         '<input type="text" data-sw="group-subject" maxlength="140" placeholder="Subject (optional)" value="' + esc(groupSubject) + '" />' +
         '<textarea data-sw="group-message" rows="4" maxlength="4000" placeholder="Message to these phones">' + esc(groupMessage) + "</textarea>" +
-        '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="group-send"' + (groupSending || !total ? " disabled" : "") + ">" +
-          (groupSending ? "Sending…" : "Send to " + total + (total === 1 ? " phone" : " phones")) + "</button></div>" +
+        '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="group-send"' + (groupSending || !choice.total ? " disabled" : "") + ">" +
+          (groupSending ? "Sending…" : "Send to " + choice.total + (choice.total === 1 ? " phone" : " phones")) + "</button></div>" +
       "</div>";
     if (groupError) html += '<p class="ip-bad">' + esc(groupError) + "</p>";
     if (groupNote) html += '<p class="ip-ok">' + esc(groupNote) + "</p>";
@@ -68,6 +89,16 @@
   }
 
   function bindGroup() {
+    root.querySelectorAll("[data-sw-mode]").forEach(function (radio) {
+      radio.onchange = function () {
+        readGroupDraft();
+        groupMode = radio.getAttribute("data-sw-mode");
+        groupPick = {};
+        groupNote = "";
+        groupError = "";
+        render();
+      };
+    });
     root.querySelectorAll("[data-sw-group]").forEach(function (box) {
       box.onchange = function () {
         readGroupDraft();
@@ -81,21 +112,24 @@
     if (send) send.onclick = function () {
       readGroupDraft();
       var client = api();
-      var majors = Object.keys(groupPick).filter(function (m) { return groupPick[m]; });
-      var total = 0;
-      groups.forEach(function (g) { if (g.platform === "ios" && groupPick[g.major]) total += g.phones; });
+      var choice = groupChoices();
+      var keys = choice.picked.map(function (r) { return r.key; });
+      var names = choice.picked.map(function (r) { return r.label; });
       groupNote = "";
-      if (!client || groupSending) return;
+      if (!client || groupSending || !keys.length) return;
       if (!groupMessage.trim()) {
         groupError = "Write a message.";
         render();
         return;
       }
-      if (!window.confirm("Send this message to " + total + " iPhones on iOS " + majors.join(" and iOS ") + "?\n\nIt cannot be taken back in one step once sent.")) return;
+      if (!window.confirm("Send this message to " + choice.total + " phones on " + names.join(", ") + "?\n\nIt cannot be taken back in one step once sent.")) return;
       groupSending = true;
       groupError = "";
       render();
-      client.post("/api/permitpath-notice-group", { platform: "ios", majors: majors, subject: groupSubject.trim(), message: groupMessage.trim() }).then(function (res) {
+      var body = { subject: groupSubject.trim(), message: groupMessage.trim() };
+      if (groupMode === "app") body.app_versions = keys;
+      else { body.platform = "ios"; body.majors = keys; }
+      client.post("/api/permitpath-notice-group", body).then(function (res) {
         groupSending = false;
         if (!res.ok) groupError = (res.data && res.data.error) || "Could not send.";
         else {
@@ -117,7 +151,10 @@
     var client = api();
     if (!client) return;
     client.get("/api/permitpath-notice-group").then(function (res) {
-      if (res.ok) groups = (res.data && res.data.groups) || [];
+      if (res.ok) {
+        groups = (res.data && res.data.groups) || [];
+        appVersions = (res.data && res.data.versions) || [];
+      }
       else groupError = (res.data && res.data.error) || "Could not load the list of phones.";
       render();
     }).catch(function () {});
