@@ -627,6 +627,14 @@
   font-size: 12px;
 }
 
+.sw-group {
+  min-width: 150px;
+}
+
+.sw-listed {
+  flex-basis: 100%;
+}
+
 .sw-message,
 .sw-version {
   flex: 1;

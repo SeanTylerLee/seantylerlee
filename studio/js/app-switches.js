@@ -17,6 +17,8 @@
     ["ok", "Oklahoma (beta)"],
     ["la", "Louisiana (beta)"]
   ];
+  // Beta states can also be taken out of the app's "Choose a state" list.
+  var HIDEABLE = { ok: true, la: true };
   var DEFAULT_PAUSE = "Imports for this state are paused while we fix a problem. Please try again later.";
 
   var imports = {};
@@ -24,6 +26,102 @@
   var requiredVersion = { ios: "", android: "", message: "" };
   var ratingOn = true;
   var DEFAULT_REQUIRED = "An update is required to use Permit Path.";
+
+  // Message every phone on chosen iPhone software versions at once.
+  var groups = [];
+  var groupPick = {};
+  var groupSubject = "";
+  var groupMessage = "";
+  var groupNote = "";
+  var groupError = "";
+  var groupSending = false;
+
+  function groupSection() {
+    var ios = groups.filter(function (g) { return g.platform === "ios"; });
+    var total = 0;
+    ios.forEach(function (g) { if (groupPick[g.major]) total += g.phones; });
+    var html = '<section class="ip-section"><h3>Message a group of iPhones</h3>' +
+      '<p class="ip-hint">Sends one private message to every iPhone on the software versions you tick. Each driver sees it full screen the next time they open the app and can reply; replies show up in that phone\'s profile. Only phones that have reported to Studio in the last 60 days are counted.</p>';
+    if (!ios.length) html += '<p class="ip-hint">No iPhones found yet.</p>';
+    html += '<div class="sw-row">';
+    ios.forEach(function (g) {
+      html += '<label class="sw-toggle sw-group"><input type="checkbox" data-sw-group="' + esc(g.major) + '"' + (groupPick[g.major] ? " checked" : "") + " /> " +
+        "<strong>iOS " + esc(g.major) + "</strong><span>" + g.phones + (g.phones === 1 ? " phone" : " phones") + "</span></label>";
+    });
+    html += "</div>" +
+      '<div class="ip-compose">' +
+        '<input type="text" data-sw="group-subject" maxlength="140" placeholder="Subject (optional)" value="' + esc(groupSubject) + '" />' +
+        '<textarea data-sw="group-message" rows="4" maxlength="4000" placeholder="Message to these phones">' + esc(groupMessage) + "</textarea>" +
+        '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="group-send"' + (groupSending || !total ? " disabled" : "") + ">" +
+          (groupSending ? "Sending…" : "Send to " + total + (total === 1 ? " phone" : " phones")) + "</button></div>" +
+      "</div>";
+    if (groupError) html += '<p class="ip-bad">' + esc(groupError) + "</p>";
+    if (groupNote) html += '<p class="ip-ok">' + esc(groupNote) + "</p>";
+    return html + "</section>";
+  }
+
+  function readGroupDraft() {
+    var subject = root.querySelector('[data-sw="group-subject"]');
+    var message = root.querySelector('[data-sw="group-message"]');
+    if (subject) groupSubject = subject.value;
+    if (message) groupMessage = message.value;
+  }
+
+  function bindGroup() {
+    root.querySelectorAll("[data-sw-group]").forEach(function (box) {
+      box.onchange = function () {
+        readGroupDraft();
+        groupPick[box.getAttribute("data-sw-group")] = box.checked;
+        groupNote = "";
+        groupError = "";
+        render();
+      };
+    });
+    var send = root.querySelector('[data-sw="group-send"]');
+    if (send) send.onclick = function () {
+      readGroupDraft();
+      var client = api();
+      var majors = Object.keys(groupPick).filter(function (m) { return groupPick[m]; });
+      var total = 0;
+      groups.forEach(function (g) { if (g.platform === "ios" && groupPick[g.major]) total += g.phones; });
+      groupNote = "";
+      if (!client || groupSending) return;
+      if (!groupMessage.trim()) {
+        groupError = "Write a message.";
+        render();
+        return;
+      }
+      if (!window.confirm("Send this message to " + total + " iPhones on iOS " + majors.join(" and iOS ") + "?\n\nIt cannot be taken back in one step once sent.")) return;
+      groupSending = true;
+      groupError = "";
+      render();
+      client.post("/api/permitpath-notice-group", { platform: "ios", majors: majors, subject: groupSubject.trim(), message: groupMessage.trim() }).then(function (res) {
+        groupSending = false;
+        if (!res.ok) groupError = (res.data && res.data.error) || "Could not send.";
+        else {
+          groupNote = "Sent to " + ((res.data && res.data.sent) || 0) + " phones.";
+          groupSubject = "";
+          groupMessage = "";
+          groupPick = {};
+        }
+        render();
+      }).catch(function (err) {
+        groupSending = false;
+        groupError = (err && err.message) || "Could not send.";
+        render();
+      });
+    };
+  }
+
+  function loadGroups() {
+    var client = api();
+    if (!client) return;
+    client.get("/api/permitpath-notice-group").then(function (res) {
+      if (res.ok) groups = (res.data && res.data.groups) || [];
+      else groupError = (res.data && res.data.error) || "Could not load the list of phones.";
+      render();
+    }).catch(function () {});
+  }
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -37,11 +135,17 @@
   function stateRow(code, name) {
     var item = imports[code] || {};
     var on = item.enabled !== false;
+    var listed = item.hidden !== true;
+    var listToggle = HIDEABLE[code]
+      ? '<label class="sw-toggle sw-listed"><input type="checkbox" data-sw-listed="' + code + '"' + (listed ? " checked" : "") + " /> " +
+          "<span>" + (listed ? "Shown in the app's state list" : "Removed from the app's state list") + "</span></label>"
+      : "";
     return (
       '<div class="sw-row">' +
         '<label class="sw-toggle"><input type="checkbox" data-sw-state="' + code + '"' + (on ? " checked" : "") + " /> " +
           "<strong>" + esc(name) + "</strong><span>" + (on ? "Imports on" : "Paused") + "</span></label>" +
         '<input type="text" class="sw-message" data-sw-message="' + code + '" maxlength="240" placeholder="Message shown while paused" value="' + esc(item.message || "") + '"' + (on ? " disabled" : "") + " />" +
+        listToggle +
       "</div>"
     );
   }
@@ -55,10 +159,12 @@
     var html = '<div class="sw">';
     if (error) html += '<p class="ip-bad">' + esc(error) + "</p>";
     html += '<section class="ip-section"><h3>Permit imports by state</h3>' +
-      '<p class="ip-hint">Turn a state off to pause its imports. Users who pick that state see your message instead of the import screen. Phones pick up a change the next time the app is opened or brought to the front.</p>';
+      '<p class="ip-hint">Turn a state off to pause its imports. Users who pick that state see your message instead of the import screen. Phones pick up a change the next time the app is opened or brought to the front. Oklahoma and Louisiana can also be removed from the list of states in the app; a removed state cannot be picked at all.</p>';
     STATES.forEach(function (s) { html += stateRow(s[0], s[1]); });
     html += '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-imports"' + (saving ? " disabled" : "") + ">Save import switches</button></div>";
     html += "</section>";
+
+    html += groupSection();
 
     html += '<section class="ip-section"><h3>Ask old versions to update</h3>' +
       '<p class="ip-hint">Phones on a version lower than this see your message with an Update button when they open the app. They can still tap Later and keep using the app. Leave the version empty to turn this off.</p>' +
@@ -92,6 +198,7 @@
     root.innerHTML = html;
     bind();
     bindMore();
+    bindGroup();
   }
 
   function readImports() {
@@ -101,11 +208,13 @@
       var on = box ? box.checked : true;
       var text = msg ? msg.value.trim() : "";
       imports[s[0]] = { enabled: on, message: on ? text : (text || DEFAULT_PAUSE) };
+      var listed = root.querySelector('[data-sw-listed="' + s[0] + '"]');
+      if (listed && !listed.checked) imports[s[0]].hidden = true;
     });
   }
 
   function bind() {
-    root.querySelectorAll("[data-sw-state]").forEach(function (box) {
+    root.querySelectorAll("[data-sw-state], [data-sw-listed]").forEach(function (box) {
       box.onchange = function () {
         readImports();
         saved = "";
@@ -116,11 +225,15 @@
     if (saveImports) saveImports.onclick = function () {
       readImports();
       var paused = STATES.filter(function (s) { return imports[s[0]].enabled === false; }).map(function (s) { return s[1]; });
+      var removed = STATES.filter(function (s) { return imports[s[0]].hidden === true; }).map(function (s) { return s[1]; });
       var question = paused.length
         ? "Pause imports for " + paused.join(", ") + "? Users on app versions with switches will see your message instead of importing."
         : "Turn imports on for every state?";
+      if (removed.length) question += "\n\nRemoved from the app's state list: " + removed.join(", ") + ".";
       if (!window.confirm(question)) return;
-      save("imports", imports, paused.length ? "Saved. Paused: " + paused.join(", ") + "." : "Saved. All states are on.");
+      var note = paused.length ? "Saved. Paused: " + paused.join(", ") + "." : "Saved. All states are on.";
+      if (removed.length) note += " Removed from the list: " + removed.join(", ") + ".";
+      save("imports", imports, note);
     };
     var saveMin = root.querySelector('[data-sw="save-min"]');
     if (saveMin) saveMin.onclick = function () {
@@ -207,6 +320,7 @@
     error = "";
     saved = "";
     render();
+    loadGroups();
     client.get("/api/permitpath-config").then(function (res) {
       loading = false;
       if (!res.ok) {
