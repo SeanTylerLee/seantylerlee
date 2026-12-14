@@ -555,7 +555,7 @@
           line("Off the line", sum(rows, "off_route_trips")) +
           line("Go on an official import", sum(rows, "navigations_official")) +
           line("Go on a built route", sum(rows, "navigations_built")) +
-          line("Routes built", sum(rows, "routes_built"))
+          line("Routes built", live && live.routes_built != null ? num(live.routes_built) : sum(rows, "routes_built"))
         ) +
         panel("Paywall",
           line("Paywall shown", sum(rows, "paywall_shown")) +
