@@ -875,7 +875,7 @@
           "</header>" +
           '<div class="direct-metrics">' +
             starMetric(row) +
-            metric("Routes built", num(row.routes_built)) +
+            metric("Routes built", row.routes_estimated ? "~" + num(row.routes_built).toLocaleString("en-US") : num(row.routes_built)) +
             metric("Go taps", num(row.navigations_started)) +
             metric("Arrived", num(row.arrivals)) +
             metric("Miles", Math.round(num(row.miles_driven))) +

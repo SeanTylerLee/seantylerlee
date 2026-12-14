@@ -114,7 +114,7 @@
       stat("First seen", when(r.first_seen) || "—") +
       stat("Last activity", when(r.last_seen) || "—") +
       stat("Days opened", num(r.days_opened)) +
-      stat("Routes built", num(r.routes_built)) +
+      stat("Routes built", r.routes_estimated ? "~" + num(r.routes_built) + " (est.)" : num(r.routes_built)) +
       stat("Permits imported", num(r.imports_pdf) + num(r.imports_qr)) +
       stat("Navigations", num(r.navigations_started)) +
       stat("Arrivals", num(r.arrivals)) +
