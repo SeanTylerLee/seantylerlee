@@ -40,7 +40,8 @@
 
   var STATE_NAME = {
     tx: "Texas", wy: "Wyoming", nd: "North Dakota", co: "Colorado",
-    va: "Virginia", ga: "Georgia", ky: "Kentucky", ok: "Oklahoma"
+    va: "Virginia", ga: "Georgia", ky: "Kentucky", ok: "Oklahoma", la: "Louisiana",
+    nm: "New Mexico", "in": "Indiana", oh: "Ohio", ms: "Mississippi", wv: "West Virginia"
   };
 
   // Plain words for the reason codes the app sends. Unknown codes are shown as sent.

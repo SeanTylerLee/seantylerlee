@@ -14,11 +14,12 @@
   var STATES = [
     ["tx", "Texas"], ["wy", "Wyoming"], ["nd", "North Dakota"], ["co", "Colorado"],
     ["va", "Virginia"], ["ga", "Georgia"], ["ky", "Kentucky"],
+    ["nm", "New Mexico"], ["in", "Indiana"], ["oh", "Ohio"], ["ms", "Mississippi"], ["wv", "West Virginia"],
     ["ok", "Oklahoma (beta)"],
     ["la", "Louisiana (beta)"]
   ];
-  // Beta states can also be taken out of the app's "Choose a state" list.
-  var HIDEABLE = { ok: true, la: true };
+  // These states can also be taken out of the app's "Choose a state" list.
+  var HIDEABLE = { ok: true, la: true, nm: true, "in": true, oh: true, ms: true, wv: true };
   var DEFAULT_PAUSE = "Imports for this state are paused while we fix a problem. Please try again later.";
 
   var imports = {};
