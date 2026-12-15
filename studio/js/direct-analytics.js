@@ -46,6 +46,11 @@
     ["va", "Virginia"],
     ["ga", "Georgia"],
     ["ky", "Kentucky"],
+    ["nm", "New Mexico"],
+    ["in", "Indiana"],
+    ["oh", "Ohio"],
+    ["ms", "Mississippi"],
+    ["wv", "West Virginia"],
     ["ok", "Oklahoma (beta)"],
     ["la", "Louisiana (beta)"]
   ];
