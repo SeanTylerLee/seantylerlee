@@ -1468,7 +1468,8 @@
       hideSave();
     },
     openPane: function (name) {
-      if (!root || !isStudioTab(name)) return;
+      if (!root) return;
+      if (!isStudioTab(name) && ["direct", "diagnostics", "oklahoma", "switches", "accounts", "fleet"].indexOf(name) < 0) return;
       setTab(name);
     },
     openFleet: function (fleetId, seatId) {

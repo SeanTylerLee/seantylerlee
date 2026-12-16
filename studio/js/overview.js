@@ -17,6 +17,8 @@
   var pc4hPendingReviews = 0;
   var backupAt = "";
   var fleetSignups = [];
+  var live = { failing: [], replies: 0 };
+  var notLoaded = [];
   var incomes = [];
   var expenses = [];
   var draws = [];
@@ -185,6 +187,8 @@
       + supportOpen
       + pc4hPendingReviews
       + newFleetSignups().length
+      + live.failing.length
+      + live.replies
       + (backupStale() ? 1 : 0);
   }
 
@@ -275,8 +279,8 @@
       '<div class="ov-hello">' +
         "<div><h1>" + hello + "</h1>" +
         '<p class="ov-hello-date">' + M().esc(dateText) + "</p></div>" +
-        '<span class="ov-hello-status ' + (count === 0 ? "clear" : "busy") + '">' +
-          (count === 0 ? "All clear" : count + (count === 1 ? " thing needs you" : " things need you")) +
+        '<span class="ov-hello-status ' + (count === 0 && !notLoaded.length ? "clear" : "busy") + '">' +
+          (count === 0 && notLoaded.length ? "Some things did not load" : count === 0 ? "All clear" : count + (count === 1 ? " thing needs you" : " things need you")) +
         "</span>" +
       "</div>"
     );
@@ -531,12 +535,39 @@
     html +=
       '<div class="ov-card">' +
         '<div class="ov-card-head"><h2>Needs you today</h2>' +
-          '<span class="ov-count ' + (count === 0 ? "clear" : "busy") + '">' + (count === 0 ? "Clear" : String(count)) + "</span>" +
+          '<span class="ov-count ' + (count === 0 && !notLoaded.length ? "clear" : "busy") + '">' + (count === 0 ? (notLoaded.length ? "Incomplete" : "Clear") : String(count)) + "</span>" +
         "</div>";
 
+    if (notLoaded.length) {
+      html += '<p class="ov-note">Could not load: ' + M().esc(notLoaded.join(", ")) + ". These are not counted here. Reload to try again.</p>";
+    }
     if (count === 0) {
-      html += '<p class="ov-note">Nothing overdue, waiting, or unbilled. Enjoy it.</p>';
+      if (!notLoaded.length) html += '<p class="ov-note">Nothing overdue, waiting, or unbilled. Enjoy it.</p>';
     } else {
+      if (live.failing.length) {
+        html += '<div class="ov-section"><h3>Imports failing</h3>';
+        live.failing.forEach(function (item) {
+          html += row(
+            item.name + " imports are failing",
+            item.failed + " of " + item.phones + " phones could not import in the last 6 hours · " + item.reason,
+            "#e64747",
+            "permitPathAdmin"
+          ).replace('data-go=', 'data-studio-pane="diagnostics" data-go=');
+        });
+        html += "</div>";
+      }
+
+      if (live.replies > 0) {
+        html += '<div class="ov-section"><h3>Permit Path replies</h3>';
+        html += row(
+          live.replies === 1 ? "1 unread reply" : live.replies + " unread replies",
+          "Drivers who wrote back or reported a problem",
+          "#1A4F8B",
+          "permitPathAdmin"
+        );
+        html += "</div>";
+      }
+
       if (inboxUnread > 0) {
         html += '<div class="ov-section"><h3>Messages</h3>';
         html += row(
@@ -775,15 +806,46 @@
     }).catch(function () { return []; });
   }
 
+  // Same as safe, but reads past 1,000 rows and remembers what failed, so a problem never looks like zero.
+  function must(label, table, cols) {
+    var all = [];
+    function page(from) {
+      return db.from(table).select(cols || "*").order("id").range(from, from + 999).then(function (res) {
+        if (res.error) throw res.error;
+        all = all.concat(res.data || []);
+        return (res.data || []).length < 1000 ? all : page(from + 1000);
+      });
+    }
+    return page(0).catch(function () { missed(label); return all; });
+  }
+
+  function missed(label) {
+    if (notLoaded.indexOf(label) < 0) notLoaded.push(label);
+  }
+
+  // The same check that sends phone alerts, so Overview and the phone always agree.
+  function loadLive() {
+    if (!window.STLPhoneAlerts || !window.STLPhoneAlerts.check) return;
+    window.STLPhoneAlerts.check().then(function (data) {
+      if (!data) return;
+      live = { failing: data.failing || [], replies: Number(data.replies) || 0 };
+      (data.problems || []).filter(function (name) { return /^Permit Path (imports|replies)$/.test(name); }).forEach(missed);
+      render();
+    }).catch(function () {
+      missed("Permit Path alerts");
+      render();
+    });
+  }
+
   function loadFleetSignups() {
     if (!window.STLLocalApi || typeof window.STLLocalApi.get !== "function") {
       return Promise.resolve([]);
     }
     return window.STLLocalApi.get("/api/permitpath-fleets").then(function (res) {
-      if (!res.ok) return [];
+      if (!res.ok) throw new Error("fleets");
       var data = res.data || {};
       return Array.isArray(data.fleets) ? data.fleets : [];
-    }).catch(function () { return []; });
+    }).catch(function () { missed("Fleet signups"); return []; });
   }
 
   function loadPc4hPendingReviews() {
@@ -791,7 +853,7 @@
       return Promise.resolve(0);
     }
     return window.STLLocalApi.get("/api/pc4h-admin/snapshot").then(function (res) {
-      if (!res.ok) return 0;
+      if (!res.ok) throw new Error("reviews");
       var data = res.data || {};
       if (typeof data.stats === "object" && data.stats && data.stats.pendingReviews != null) {
         return Number(data.stats.pendingReviews) || 0;
@@ -799,33 +861,33 @@
       return (Array.isArray(data.reviews) ? data.reviews : []).filter(function (row) {
         return row && row.status === "pending";
       }).length;
-    }).catch(function () { return 0; });
+    }).catch(function () { missed("Pilot Car 4 Hire reviews"); return 0; });
   }
 
   function load() {
     showMsg("Loading overview…", true);
     Promise.all([
-      safe("renewal_items"),
-      safe("billing_documents"),
-      safe("client_projects"),
-      safe("project_hour_entries"),
-      safe("project_issues"),
+      must("Renewals", "renewal_items"),
+      must("Billing", "billing_documents"),
+      must("Projects", "client_projects"),
+      must("Project hours", "project_hour_entries"),
+      must("Project issues", "project_issues"),
       Promise.resolve([]),
       Promise.resolve([]),
-      safe("studio_inbox", "id,status"),
-      safe("support_tickets", "id,status"),
+      must("Messages", "studio_inbox", "id,status"),
+      must("Support", "support_tickets", "id,status"),
       loadPc4hPendingReviews(),
       loadFleetSignups(),
       db.from("studio_settings").select("value").eq("key", "backup_log_at").maybeSingle().then(function (res) {
         return (res.data && res.data.value) || "";
       }).catch(function () { return ""; }),
-      safe("business_incomes"),
-      safe("business_expenses"),
-      safe("owner_draws"),
+      must("Income", "business_incomes"),
+      must("Expenses", "business_expenses"),
+      must("Owner draws", "owner_draws"),
       db.from("studio_settings").select("value").eq("key", "tax_reserve_percent").maybeSingle().then(function (res) {
         return res.data ? res.data.value : null;
       }).catch(function () { return null; }),
-      safe("calendar_day_notes", "id,day,body")
+      must("Calendar", "calendar_day_notes", "id,day,body")
     ]).then(function (pair) {
       baseLoaded = true;
       incomes = pair[12] || [];
@@ -891,8 +953,11 @@
       panel.classList.add("overview-wide");
       panel.innerHTML = shell();
       baseLoaded = false;
+      notLoaded = [];
+      live = { failing: [], replies: 0 };
       load();
       loadSlow();
+      loadLive();
       loadWebsites();
     },
     unmount: function (panel) {

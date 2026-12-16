@@ -56,9 +56,9 @@
       return "Alerts are blocked. In iPhone Settings, open Notifications, find Studio, and allow them. Then come back and tap Turn on.";
     }
     if (state.enabled) {
-      return "This phone is on. Studio pings you when something new shows up on Overview. What is already there stays quiet.";
+      return "This phone is on. Studio checks every 5 minutes and pings you once for each new thing. What is already there stays quiet.";
     }
-    return "Turn this on to get a ping for a new message, a fleet signup, a support ticket, a review, an unpaid invoice, a renewal, unbilled hours, a project due date, a project issue, or an overdue backup.";
+    return "Turn this on to get a ping when a state's imports start failing, a driver's reply, a new message, a fleet signup, a support ticket, a review, an unpaid invoice, a renewal, unbilled hours, a project due date, a project issue, or an overdue backup.";
   }
 
   function fill(root) {
@@ -73,6 +73,17 @@
     if (on) on.classList.toggle("hidden", state.enabled);
     if (off) off.classList.toggle("hidden", !state.enabled);
     if (test) test.classList.toggle("hidden", !state.enabled);
+    if (note && state.enabled) {
+      check().then(function (data) {
+        if (!note.isConnected || !data) return;
+        var down = data.problems || [];
+        note.textContent = explain(state) + (down.length
+          ? " Not answering right now: " + down.join(", ") + ". Alerts from there wait until it is back."
+          : " Checked just now, everything answered.");
+      }).catch(function (err) {
+        if (note.isConnected) note.textContent = explain(state) + " The check did not go through: " + ((err && err.message) || "try again.");
+      });
+    }
   }
 
   function prepare() {
@@ -132,7 +143,12 @@
 
   function turnOff() {
     var client = api();
-    return client.post("/api/phone-alerts/unsubscribe", {}).then(function () {
+    return currentSubscription().then(function (sub) {
+      // This phone only. Other phones keep their alerts.
+      if (!sub) return { ok: true };
+      return client.post("/api/phone-alerts/unsubscribe?endpoint=" + encodeURIComponent(sub.endpoint), {});
+    }).then(function (res) {
+      if (!res.ok) throw new Error((res.data && res.data.error) || "Could not turn off alerts. Try again.");
       localStorage.removeItem(FLAG);
       if (poll) {
         clearInterval(poll);
@@ -154,10 +170,44 @@
     });
   }
 
+  function currentSubscription() {
+    if (!("serviceWorker" in navigator)) return Promise.resolve(null);
+    return navigator.serviceWorker.ready.then(function (reg) {
+      return reg.pushManager ? reg.pushManager.getSubscription() : null;
+    });
+  }
+
+  // Asks the server to look now. Returns what is failing and which sources did not answer.
+  // Screens that ask at the same moment share one check.
+  var checking = null;
+  function check() {
+    if (checking) return checking;
+    if (!window.STLLocalApi || !window.STLLocalApi.available || !window.STLLocalApi.available()) return Promise.resolve(null);
+    checking = window.STLLocalApi.post("/api/phone-alerts/tick", {}).then(function (res) {
+      if (!res.ok) throw new Error((res.data && res.data.error) || "Alert check failed.");
+      return res.data || {};
+    });
+    var done = function () { checking = null; };
+    checking.then(done, done);
+    return checking;
+  }
+
   function tick() {
     if (!enabled()) return;
-    if (!window.STLLocalApi || !window.STLLocalApi.available || !window.STLLocalApi.available()) return;
-    window.STLLocalApi.post("/api/phone-alerts/tick", {}).catch(function () {});
+    check().catch(function () {});
+  }
+
+  // iPhone can quietly drop a subscription. Save it again on each open, or show alerts as off so the
+  // switch never says on when this phone would get nothing.
+  function confirmSubscription() {
+    if (!enabled() || !("serviceWorker" in navigator)) return;
+    currentSubscription().then(function (sub) {
+      if (!sub) {
+        localStorage.removeItem(FLAG);
+        return;
+      }
+      return api().post("/api/phone-alerts/subscribe", { subscription: sub.toJSON() });
+    }).catch(function () {});
   }
 
   function start() {
@@ -165,6 +215,7 @@
     if (poll) clearInterval(poll);
     poll = 0;
     if (!enabled()) return;
+    confirmSubscription();
     tick();
     poll = setInterval(tick, 120000);
   }
@@ -172,7 +223,7 @@
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", function (event) {
       var section = event.data && event.data.open;
-      if (section && window.STLApp && window.STLApp.navigate) window.STLApp.navigate(section);
+      if (section && window.STLApp && window.STLApp.navigate) window.STLApp.navigate(section, { tab: event.data.tab || "" });
     });
   }
 
@@ -183,6 +234,7 @@
     turnOn: turnOn,
     turnOff: turnOff,
     test: test,
+    check: check,
     start: start
   };
 })();

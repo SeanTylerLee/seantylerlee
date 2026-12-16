@@ -353,18 +353,27 @@
       }
     }
     var openSection = "";
-    try { openSection = new URLSearchParams(window.location.search).get("open") || ""; } catch (err) {}
+    var openTab = "";
+    try {
+      var asked = new URLSearchParams(window.location.search);
+      openSection = asked.get("open") || "";
+      openTab = asked.get("tab") || "";
+    } catch (err) {}
     openSection = openSection ? resolveSection(openSection) : "";
     if (openSection && SECTIONS.some(function (s) { return s.id === openSection; })) {
       currentSection = openSection;
-    }
+    } else openSection = "";
     renderNav();
     renderPanel();
+    if (openSection && openTab) {
+      var openModule = moduleFor(openSection);
+      if (openModule && typeof openModule.openPane === "function") openModule.openPane(openTab);
+    }
     startInboxPoll();
     if (window.STLPhoneAlerts && window.STLPhoneAlerts.start) window.STLPhoneAlerts.start();
     if (window.STLSettings && typeof window.STLSettings.hydrate === "function") {
       window.STLSettings.hydrate(client).then(function (preferred) {
-        if (!appReady) return;
+        if (!appReady || openSection) return;
         preferred = resolveSection(preferred);
         if (!preferred || !SECTIONS.some(function (s) { return s.id === preferred; })) return;
         if (currentSection === cachedStart && preferred !== currentSection) {

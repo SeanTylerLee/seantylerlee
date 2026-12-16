@@ -11,20 +11,21 @@ self.addEventListener("push", function (event) {
     body: body,
     icon: "images/studio-icon-192.png",
     badge: "images/studio-icon-192.png",
-    data: { section: data.section || "overview" }
+    data: { section: data.section || "overview", tab: data.tab || "" }
   }));
 });
 
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
   var section = (event.notification.data && event.notification.data.section) || "overview";
-  var target = new URL("/studio/?open=" + encodeURIComponent(section), self.location.origin).href;
+  var tab = (event.notification.data && event.notification.data.tab) || "";
+  var target = new URL("/studio/?open=" + encodeURIComponent(section) + (tab ? "&tab=" + encodeURIComponent(tab) : ""), self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (windows) {
       var i;
       for (i = 0; i < windows.length; i++) {
         if (windows[i].url.indexOf("/studio") !== -1 && "focus" in windows[i]) {
-          windows[i].postMessage({ open: section });
+          windows[i].postMessage({ open: section, tab: tab });
           return windows[i].focus();
         }
       }

@@ -168,6 +168,10 @@
     if (isHaulPathApp(app)) return "haulpath";
     return isPilotCarApp(app) ? "pilotcar4hire" : "permit-path";
   }
+  function appLabelFor(app) {
+    if (isHaulPathApp(app)) return "Haul Path";
+    return isPilotCarApp(app) ? "Pilot Car 4 Hire" : "Permit Path";
+  }
   function targetForHistoryItem(item) {
     if (!item) return "permit-path";
     return targetForApp({ id: item.app_id, name: item.app_name });
@@ -565,6 +569,7 @@
     if (!item || !item.id) return "";
     if (!isWiredApp({ id: item.app_id, name: item.app_name })) return "";
     if (!Object.prototype.hasOwnProperty.call(clearCounts, item.id)) return " · Counting…";
+    if (clearCounts[item.id] == null) return " · Clear count unavailable";
     var n = Number(clearCounts[item.id] || 0);
     return " · " + n + " cleared";
   }
@@ -590,7 +595,7 @@
     });
     if (!items.length) return;
     window.STLLocalApi.post("/api/announcements/clears", { items: items }).then(function (res) {
-      if (!res || !res.ok) return;
+      if (!res || !res.ok) throw new Error("No counts");
       var map = (res.data && res.data.counts) || {};
       items.forEach(function (row) {
         var n = map[row.studio_notification_id];
@@ -600,7 +605,7 @@
     }).catch(function () {
       items.forEach(function (row) {
         if (!Object.prototype.hasOwnProperty.call(clearCounts, row.studio_notification_id)) {
-          clearCounts[row.studio_notification_id] = 0;
+          clearCounts[row.studio_notification_id] = null;
         }
       });
       paintClearCounts();
@@ -702,7 +707,7 @@
     var item = history.filter(function (h) { return h.id === id; })[0];
     var label = item && item.subject ? item.subject : "this notification";
     var target = targetForHistoryItem(item);
-    var appLabel = isPilotCarApp({ id: item && item.app_id, name: item && item.app_name }) ? "Pilot Car 4 Hire" : "Permit Path";
+    var appLabel = appLabelFor({ id: item && item.app_id, name: item && item.app_name });
     if (!window.confirm('Delete "' + label + '"?\n\nIt will be removed from Studio and from ' + appLabel + '. Users who have not opened it yet will not see it.')) {
       return;
     }
@@ -740,7 +745,7 @@
     var app = selectedApp();
     if (!app) return showMsg("Select an app.", false);
     if (!isWiredApp(app)) {
-      return showMsg("Delivery is wired for Permit Path and Pilot Car 4 Hire. Select one of those apps.", false);
+      return showMsg("Notices can go to Permit Path, Haul Path, or Pilot Car 4 Hire. Select one of those apps.", false);
     }
     if (!trim(subject)) return showMsg("Add a subject.", false);
     var message = plainMessage();
@@ -749,7 +754,7 @@
     if (sending) return;
 
     var target = targetForApp(app);
-    var destName = isPilotCarApp(app) ? "Pilot Car 4 Hire" : "Permit Path";
+    var destName = appLabelFor(app);
     var first = lines.filter(function (ln) { return trim(ln.text); })[0] || currentLine();
     sending = true;
     render();
@@ -783,9 +788,8 @@
       resetCompose();
       render();
       loadClearCounts();
-      var seen = isPilotCarApp(app)
-        ? "Sent to Pilot Car 4 Hire. Signed-in users will see it the next time they open the app."
-        : "Sent to Permit Path. Users will see it the next time they open the app.";
+      var seen = "Sent to " + destName + ". " + (isPilotCarApp(app) ? "Signed-in users" : "Users") +
+        " will see it the next time they open the app.";
       showMsg(seen, true);
     }).catch(function (err) {
       sending = false;
