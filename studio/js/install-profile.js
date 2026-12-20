@@ -143,17 +143,31 @@
     var notices = (data && data.notices) || [];
     var replies = (data && data.replies) || [];
     // One conversation, oldest first: what Studio sent and what the user answered.
+    // Announcements sent to everyone since this phone was first seen: it received those too.
+    var broadcasts = (data && data.broadcasts) || [];
+    var clearedAt = {};
+    ((data && data.clears) || []).forEach(function (c) { clearedAt[c.announcement_id] = c.cleared_at; });
     var thread = notices.map(function (n) { return { mine: true, at: n.created_at, row: n }; })
+      .concat(broadcasts.map(function (b) { return { mine: true, everyone: true, at: b.created_at, row: b }; }))
       .concat(replies.map(function (r) { return { mine: false, at: r.created_at, row: r }; }))
       .sort(function (a, b) { return new Date(a.at).getTime() - new Date(b.at).getTime(); });
     var html = '<section class="ip-section"><h3>Messages with this user</h3>' +
-      '<p class="ip-hint">Only this phone gets these. Your message opens full screen the next time they open the app. They can tap Clear or Reply, and their replies show here. Works on app versions that include private notices.</p>';
+      '<p class="ip-hint">Everything you sent this phone and everything it sent you. A message you write below goes to this phone only and opens full screen the next time they open the app. The user sees the same list in the app under Menu, Messages. Deleting a message here also removes it from that list on their phone.</p>';
     if (!thread.length) {
       html += '<p class="ip-empty">No messages with this phone yet.</p>';
     } else {
       html += '<div class="ip-thread">';
       thread.forEach(function (item) {
-        if (item.mine) {
+        if (item.everyone) {
+          var b = item.row;
+          html += '<div class="ip-bubble is-mine">' +
+            '<div class="ip-bubble-top"><strong>You</strong><span class="ip-tag">Sent to everyone</span><span class="ip-meta">' + esc(when(b.created_at)) + "</span></div>" +
+            '<div class="ip-bubble-subject">' + esc(b.subject) + "</div>" +
+            '<div class="ip-message">' + esc(b.message) + "</div>" +
+            '<div class="ip-bubble-foot"><span class="' + (clearedAt[b.id] ? "ip-ok" : "ip-meta") + '">' +
+              esc(clearedAt[b.id] ? "Cleared " + when(clearedAt[b.id]) : "Delete it in Notifications to remove it from every phone") + "</span></div>" +
+            "</div>";
+        } else if (item.mine) {
           var n = item.row;
           var status = n.cleared_at
             ? "Cleared " + when(n.cleared_at)
@@ -182,6 +196,8 @@
             '<div class="ip-message">' + esc(r.message) + "</div>" +
             (r.email ? '<div class="ip-meta">Reply-to email: ' + esc(r.email) + "</div>" : "") +
             (ctxBits.length ? '<div class="ip-meta">' + esc(ctxBits.join(" · ")) + "</div>" : "") +
+            '<div class="ip-bubble-foot"><span class="ip-meta"></span>' +
+              '<button type="button" class="ip-link" data-ip-delete-reply="' + esc(r.id) + '">Delete</button></div>' +
             "</div>";
         }
       });
@@ -367,6 +383,14 @@
         deleteNotice(id);
       };
     });
+    card.querySelectorAll("[data-ip-delete-reply]").forEach(function (btn) {
+      btn.onclick = function () {
+        var id = btn.getAttribute("data-ip-delete-reply") || "";
+        if (!id) return;
+        if (!window.confirm("Delete this message from the user? It is also removed from the message list on their phone.")) return;
+        deleteReply(id);
+      };
+    });
   }
 
   function sendNotice() {
@@ -415,6 +439,23 @@
       load(true);
     }).catch(function (err) {
       sendError = (err && err.message) || "Could not delete the notice.";
+      render();
+    });
+  }
+
+  function deleteReply(id) {
+    var proxy = api();
+    if (!proxy) return;
+    proxy.post("/api/permitpath-install/reply/delete", { id: id }).then(function (res) {
+      if (!res.ok) {
+        sendError = (res.data && res.data.error) || "Could not delete the message.";
+        render();
+        return;
+      }
+      sentNote = "";
+      load(true);
+    }).catch(function (err) {
+      sendError = (err && err.message) || "Could not delete the message.";
       render();
     });
   }
