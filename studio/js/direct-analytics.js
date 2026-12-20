@@ -349,6 +349,7 @@
   }
 
   function sortValue(row) {
+    if (sortBy === "seen") return seenAt(row);
     if (sortBy === "miles") return num(row.miles_driven);
     if (sortBy === "imports") return num(row.imports_pdf) + num(row.imports_qr);
     if (sortBy === "days") {
@@ -378,14 +379,12 @@
         var right = fleetForInstall(b.install_id) || {};
         var company = String(left.company || "").localeCompare(String(right.company || ""));
         if (company) return company;
-        var code = String(left.code || "").localeCompare(String(right.code || ""));
-        if (code) return code;
         // Fleet codes stay grouped by company; the chosen order applies inside each group.
         if (sortBy) {
           var inGroup = sortValue(b) - sortValue(a);
           if (inGroup) return inGroup;
         }
-        return 0;
+        return String(left.code || "").localeCompare(String(right.code || ""));
       }
       if (filter === "rated") {
         var stars = starPicked(b) - starPicked(a);
@@ -631,7 +630,7 @@
         return '<button type="button" class="tos-subtab' + (filter === item[0] ? " is-on" : "") + '" data-filter="' + item[0] + '">' + item[1] + "</button>";
       }).join("") +
         '<select class="tos-subtab direct-sort' + (sortBy ? " is-on" : "") + '" data-sort aria-label="Sort phones">' +
-        [["", "Sort: usual order"], ["miles", "Sort: miles"], ["imports", "Sort: imports"], ["days", "Sort: days since first"]].map(function (item) {
+        [["", "Sort: usual order"], ["seen", "Sort: last used"], ["miles", "Sort: miles"], ["imports", "Sort: imports"], ["days", "Sort: days since first"]].map(function (item) {
           return '<option value="' + item[0] + '"' + (sortBy === item[0] ? " selected" : "") + ">" + item[1] + "</option>";
         }).join("") + "</select>";
       var sortBox = bar.querySelector("[data-sort]");
