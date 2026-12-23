@@ -28,6 +28,9 @@
   var minVersion = { ios: "", android: "", message: "" };
   var requiredVersion = { ios: "", android: "", message: "" };
   var ratingOn = true;
+  // A newer Mapbox key for the apps. Empty = the key each app shipped with.
+  var mapboxKeys = { ios: "", android: "" };
+  var mapboxChecking = false;
   var DEFAULT_REQUIRED = "An update is required to use Permit Path.";
 
   // Message every phone on chosen iPhone software versions at once.
@@ -233,6 +236,17 @@
         "<strong>Ask for ratings</strong><span>" + (ratingOn ? "On" : "Off") + "</span></label></div>" +
       '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-rating"' + (saving ? " disabled" : "") + ">Save rating prompt</button></div>" +
       "</section>";
+    html += '<section class="ip-section"><h3>Mapbox key</h3>' +
+      '<p class="ip-hint">Each app ships with a Mapbox key built in. Paste a new public key here (it starts with pk.) and phones on app version 5.3 or newer switch to it. ' +
+      "Leave a box empty to use the built-in key. A phone picks up the new key when the app is opened with signal, and starts using it the next time the app is started, never in the middle of a drive. " +
+      "Studio checks the key with Mapbox before saving, and each phone checks it again before using it. Phones on older versions never see it, so keep the old key working until they have updated. " +
+      "Never paste a secret key (sk.) here.</p>" +
+      '<div class="sw-row"><label class="sw-toggle"><strong>iPhone key</strong></label>' +
+        '<input type="text" class="sw-message" data-sw="mapbox-ios" maxlength="800" spellcheck="false" autocomplete="off" placeholder="empty = built-in key" value="' + esc(mapboxKeys.ios || "") + '" /></div>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Android key</strong></label>' +
+        '<input type="text" class="sw-message" data-sw="mapbox-android" maxlength="800" spellcheck="false" autocomplete="off" placeholder="empty = built-in key" value="' + esc(mapboxKeys.android || "") + '" /></div>' +
+      '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-mapbox"' + (saving || mapboxChecking ? " disabled" : "") + ">" + (mapboxChecking ? "Checking with Mapbox…" : "Save Mapbox key") + "</button></div>" +
+      "</section>";
     if (saved) html += '<p class="ip-ok">' + esc(saved) + "</p>";
     html += '<p class="ip-hint">Only app versions that include switches follow these. Versions released before that ignore them.</p></div>';
     root.innerHTML = html;
@@ -322,6 +336,50 @@
       saved = "";
       render();
     };
+    var saveMapbox = root.querySelector('[data-sw="save-mapbox"]');
+    if (saveMapbox) saveMapbox.onclick = function () {
+      var next = {
+        ios: root.querySelector('[data-sw="mapbox-ios"]').value.trim(),
+        android: root.querySelector('[data-sw="mapbox-android"]').value.trim()
+      };
+      var shape = /^pk\.[A-Za-z0-9_-]{20,600}\.[A-Za-z0-9_-]{10,120}$/;
+      var wrong = ["ios", "android"].filter(function (side) { return next[side] && !shape.test(next[side]); });
+      mapboxKeys = next;
+      if (wrong.length) {
+        error = "That is not a public Mapbox key. It must start with pk. and be pasted whole. Never paste a secret key (sk.).";
+        render();
+        return;
+      }
+      // Mapbox's own key check: not a map request, not billed.
+      var check = function (key) {
+        if (!key) return Promise.resolve("empty");
+        return fetch("https://api.mapbox.com/tokens/v2?access_token=" + encodeURIComponent(key)).then(function (r) { return r.json(); }).then(function (j) {
+          return j && j.code === "TokenValid" && j.token && j.token.usage === "pk" ? "good" : "bad";
+        }).catch(function () { return "unknown"; });
+      };
+      mapboxChecking = true;
+      error = "";
+      saved = "";
+      render();
+      Promise.all([check(next.ios), check(next.android)]).then(function (got) {
+        mapboxChecking = false;
+        if (got.indexOf("bad") >= 0) {
+          error = "Mapbox says the " + (got[0] === "bad" ? "iPhone" : "Android") + " key is not valid. Nothing was saved.";
+          render();
+          return;
+        }
+        if (got.indexOf("unknown") >= 0) {
+          error = "Mapbox could not be reached to check the key. Nothing was saved. Try again.";
+          render();
+          return;
+        }
+        var parts = [];
+        parts.push(next.ios ? "iPhone: the new key" : "iPhone: the built-in key");
+        parts.push(next.android ? "Android: the new key" : "Android: the built-in key");
+        if (!window.confirm("Save this for every phone on app 5.3 or newer?\n\n" + parts.join("\n") + "\n\nPhones start using it the next time the app is started.")) { render(); return; }
+        save("mapbox", next, "Saved. " + parts.join(". ") + ".");
+      });
+    };
     var saveRating = root.querySelector('[data-sw="save-rating"]');
     if (saveRating) saveRating.onclick = function () {
       var box = root.querySelector('[data-sw="rating"]');
@@ -370,7 +428,11 @@
         minVersion = { ios: "", android: "", message: "" };
         requiredVersion = { ios: "", android: "", message: "" };
         ratingOn = true;
+        mapboxKeys = { ios: "", android: "" };
         ((res.data && res.data.rows) || []).forEach(function (row) {
+          if (row.key === "mapbox" && row.value && typeof row.value === "object") {
+            mapboxKeys = { ios: String(row.value.ios || ""), android: String(row.value.android || "") };
+          }
           if (row.key === "imports" && row.value && typeof row.value === "object") imports = row.value;
           if (row.key === "required_version" && row.value && typeof row.value === "object") {
             requiredVersion = { ios: String(row.value.ios || ""), android: String(row.value.android || ""), message: String(row.value.message || "") };
