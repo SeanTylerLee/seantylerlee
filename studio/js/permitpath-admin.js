@@ -496,6 +496,7 @@
     if (panel === "diagnostics" && window.STLDiagnostics && window.STLDiagnostics.unmount) window.STLDiagnostics.unmount();
     if (panel === "oklahoma" && window.STLOklahoma && window.STLOklahoma.unmount) window.STLOklahoma.unmount();
     if (panel === "switches" && window.STLAppSwitches && window.STLAppSwitches.unmount) window.STLAppSwitches.unmount();
+    if (panel === "fleetwatch" && window.STLFleetWatch && window.STLFleetWatch.unmount) window.STLFleetWatch.unmount();
     if (panel && window.STLAppPanels && window.STLAppPanels.isPane(panel)) window.STLAppPanels.unmount(body);
     body.removeAttribute("data-panel");
     body.removeAttribute("data-direct");
@@ -517,6 +518,7 @@
           '<button type="button" class="ops-pill" data-tab="switches">App switches</button>' +
           '<button type="button" class="ops-pill" data-tab="accounts">Account holders overview</button>' +
           '<button type="button" class="ops-pill" data-tab="fleet">Fleet Management</button>' +
+          '<button type="button" class="ops-pill" data-tab="fleetwatch">Fleet Watch</button>' +
           (window.STLAppPanels ? window.STLAppPanels.pills("permitpath") : "") +
           '<button type="button" class="btn btn-ghost" data-el="refresh" style="margin-left:auto">Refresh</button>' +
         "</div>" +
@@ -559,7 +561,7 @@
 
   function syncTabPills() {
     if (!root) return;
-    var onAccounts = isAccountsTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics" && tab !== "oklahoma" && tab !== "switches";
+    var onAccounts = isAccountsTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics" && tab !== "oklahoma" && tab !== "switches" && tab !== "fleetwatch";
     root.querySelectorAll(".pp-admin-tabs [data-tab]").forEach(function (btn) {
       var name = btn.getAttribute("data-tab");
       var active = name === tab || (name === "accounts" && onAccounts);
@@ -1125,7 +1127,7 @@
   function renderBodyOnly() {
     var body = el("body");
     if (!body) return;
-    if (loading && !profiles.length && !deletedAccounts.length && !isStudioTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics" && tab !== "oklahoma" && tab !== "switches") {
+    if (loading && !profiles.length && !deletedAccounts.length && !isStudioTab(tab) && tab !== "direct" && tab !== "fleet" && tab !== "diagnostics" && tab !== "oklahoma" && tab !== "switches" && tab !== "fleetwatch") {
       body.innerHTML = '<div class="ops-empty">Loading Permit Path accounts…</div>';
       return;
     }
@@ -1144,6 +1146,14 @@
         releaseBody(body);
         body.setAttribute("data-panel", "switches");
         window.STLAppSwitches.mount(body);
+      }
+      return;
+    }
+    if (tab === "fleetwatch") {
+      if (body.getAttribute("data-panel") !== "fleetwatch" && window.STLFleetWatch) {
+        releaseBody(body);
+        body.setAttribute("data-panel", "fleetwatch");
+        window.STLFleetWatch.mount(body);
       }
       return;
     }
@@ -1292,6 +1302,10 @@
         loadReplies();
         if (tab === "direct" && window.STLDirectAnalytics && window.STLDirectAnalytics.shown) {
           window.STLDirectAnalytics.shown();
+          return;
+        }
+        if (tab === "fleetwatch" && window.STLFleetWatch && window.STLFleetWatch.shown) {
+          window.STLFleetWatch.shown();
           return;
         }
         if (tab === "switches" && window.STLAppSwitches && window.STLAppSwitches.shown) {
@@ -1469,7 +1483,7 @@
     },
     openPane: function (name) {
       if (!root) return;
-      if (!isStudioTab(name) && ["direct", "diagnostics", "oklahoma", "switches", "accounts", "fleet"].indexOf(name) < 0) return;
+      if (!isStudioTab(name) && ["direct", "diagnostics", "oklahoma", "switches", "accounts", "fleet", "fleetwatch"].indexOf(name) < 0) return;
       setTab(name);
     },
     openFleet: function (fleetId, seatId) {
