@@ -19,7 +19,9 @@
     ["la", "Louisiana (beta)"]
   ];
   // These states can also be taken out of the app's "Choose a state" list.
-  var HIDEABLE = { ok: true, la: true, nm: true, "in": true, oh: true, ms: true, wv: true };
+  var HIDEABLE = { tx: true, wy: true, nd: true, co: true, va: true, ga: true, ky: true, ok: true, la: true, nm: true, "in": true, oh: true, ms: true, wv: true };
+  // Taking these out of the list only works on app version 5.3 and newer.
+  var HIDE_NEEDS_53 = { tx: true, wy: true, nd: true, co: true, va: true, ga: true, ky: true };
   var DEFAULT_PAUSE = "Imports for this state are paused while we fix a problem. Please try again later.";
 
   var imports = {};
@@ -176,7 +178,7 @@
     var listed = item.hidden !== true;
     var listToggle = HIDEABLE[code]
       ? '<label class="sw-toggle sw-listed"><input type="checkbox" data-sw-listed="' + code + '"' + (listed ? " checked" : "") + " /> " +
-          "<span>" + (listed ? "Shown in the app's state list" : "Removed from the app's state list") + "</span></label>"
+          "<span>" + (listed ? "Shown in the app's state list" : "Removed from the app's state list") + (HIDE_NEEDS_53[code] ? " (app 5.3 and newer)" : "") + "</span></label>"
       : "";
     return (
       '<div class="sw-row">' +
