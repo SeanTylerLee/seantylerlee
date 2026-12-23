@@ -30,6 +30,8 @@
   var ratingOn = true;
   // A newer Mapbox key for the apps. Empty = the key each app shipped with.
   var mapboxKeys = { ios: "", android: "" };
+  // Wording on the subscribe screen and the free waypoint limit. Empty = the app's own.
+  var paywall = { headline: "", body: "", banner: "", free_waypoints: "" };
   var mapboxChecking = false;
   var DEFAULT_REQUIRED = "An update is required to use Permit Path.";
 
@@ -189,8 +191,20 @@
           "<strong>" + esc(name) + "</strong><span>" + (on ? "Imports on" : "Paused") + "</span></label>" +
         '<input type="text" class="sw-message" data-sw-message="' + code + '" maxlength="240" placeholder="Message shown while paused" value="' + esc(item.message || "") + '"' + (on ? " disabled" : "") + " />" +
         listToggle +
+      "</div>" +
+      '<div class="sw-row sw-row-more">' +
+        '<label class="sw-toggle"><input type="checkbox" data-sw-qr="' + code + '"' + (item.qr !== false ? " checked" : "") + " /> <span>" + (item.qr !== false ? "QR scan on" : "QR scan paused") + "</span></label>" +
+        '<label class="sw-toggle"><input type="checkbox" data-sw-pdf="' + code + '"' + (item.pdf !== false ? " checked" : "") + " /> <span>" + (item.pdf !== false ? "PDF upload on" : "PDF upload paused") + "</span></label>" +
+        '<label class="sw-toggle"><input type="checkbox" data-sw-beta="' + code + '"' + (isBeta(code, item) ? " checked" : "") + " /> <span>" + (isBeta(code, item) ? "Labeled BETA" : "Not labeled BETA") + "</span></label>" +
+        '<input type="text" class="sw-message" data-sw-notice="' + code + '" maxlength="240" placeholder="Notice shown on this state\'s scan or upload screen (optional)" value="' + esc(item.notice || "") + '" />' +
       "</div>"
     );
+  }
+
+  // Oklahoma and Louisiana are beta unless you say otherwise; every other state is not.
+  function betaDefault(code) { return code === "ok" || code === "la"; }
+  function isBeta(code, item) {
+    return typeof (item || {}).beta === "boolean" ? item.beta : betaDefault(code);
   }
 
   function render() {
@@ -202,7 +216,7 @@
     var html = '<div class="sw">';
     if (error) html += '<p class="ip-bad">' + esc(error) + "</p>";
     html += '<section class="ip-section"><h3>Permit imports by state</h3>' +
-      '<p class="ip-hint">Turn a state off to pause its imports. Users who pick that state see your message instead of the import screen. Phones pick up a change the next time the app is opened or brought to the front. Oklahoma and Louisiana can also be removed from the list of states in the app; a removed state cannot be picked at all.</p>';
+      '<p class="ip-hint">Turn a state off to pause its imports. Users who pick that state see your message instead of the import screen. Phones pick up a change the next time the app is opened or brought to the front. A state removed from the list cannot be picked at all. On app 5.3 and newer you can also pause only the QR scan or only the PDF upload, label a state BETA, and show a notice on that state\'s scan or upload screen. Taking BETA off Oklahoma or Louisiana removes the label and the beta wording; their check-your-route warnings always stay.</p>';
     STATES.forEach(function (s) { html += stateRow(s[0], s[1]); });
     html += '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-imports"' + (saving ? " disabled" : "") + ">Save import switches</button></div>";
     html += "</section>";
@@ -236,6 +250,19 @@
         "<strong>Ask for ratings</strong><span>" + (ratingOn ? "On" : "Off") + "</span></label></div>" +
       '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-rating"' + (saving ? " disabled" : "") + ">Save rating prompt</button></div>" +
       "</section>";
+    html += '<section class="ip-section"><h3>Subscribe screen and free limit</h3>' +
+      '<p class="ip-hint">App 5.3 and newer. Leave a box empty to keep the app\'s own wording. Prices always come from the App Store and Google Play. Keep the wording true: both stores review what this screen says.</p>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Banner</strong></label>' +
+        '<input type="text" class="sw-message" data-sw="pw-banner" maxlength="60" placeholder="for example: First month free this week (empty = no banner)" value="' + esc(paywall.banner) + '" /></div>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Headline</strong></label>' +
+        '<input type="text" class="sw-message" data-sw="pw-headline" maxlength="80" placeholder="Navigate your permitted route" value="' + esc(paywall.headline) + '" /></div>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Text under it</strong></label>' +
+        '<input type="text" class="sw-message" data-sw="pw-body" maxlength="240" placeholder="Import your permit PDF or scan the QR code on your permit, then navigate the state\'s permitted route turn by turn." value="' + esc(paywall.body) + '" /></div>' +
+      '<div class="sw-row"><label class="sw-toggle"><strong>Free waypoints</strong></label>' +
+        '<input type="text" class="sw-version" data-sw="pw-free" maxlength="2" placeholder="4" value="' + esc(paywall.free_waypoints) + '" /></div>' +
+      '<div class="ip-compose-row"><button type="button" class="btn btn-primary" data-sw="save-paywall"' + (saving ? " disabled" : "") + ">Save subscribe screen</button></div>" +
+      "</section>";
+
     html += '<section class="ip-section"><h3>Mapbox key</h3>' +
       '<p class="ip-hint">Each app ships with a Mapbox key built in. Paste a new public key here (it starts with pk.) and phones on app version 5.3 or newer switch to it. ' +
       "Leave a box empty to use the built-in key. A phone picks up the new key when the app is opened with signal, and starts using it the next time the app is started, never in the middle of a drive. " +
@@ -264,11 +291,19 @@
       imports[s[0]] = { enabled: on, message: on ? text : (text || DEFAULT_PAUSE) };
       var listed = root.querySelector('[data-sw-listed="' + s[0] + '"]');
       if (listed && !listed.checked) imports[s[0]].hidden = true;
+      var qr = root.querySelector('[data-sw-qr="' + s[0] + '"]');
+      if (qr && !qr.checked) imports[s[0]].qr = false;
+      var pdf = root.querySelector('[data-sw-pdf="' + s[0] + '"]');
+      if (pdf && !pdf.checked) imports[s[0]].pdf = false;
+      var beta = root.querySelector('[data-sw-beta="' + s[0] + '"]');
+      if (beta && beta.checked !== betaDefault(s[0])) imports[s[0]].beta = beta.checked;
+      var notice = root.querySelector('[data-sw-notice="' + s[0] + '"]');
+      if (notice && notice.value.trim()) imports[s[0]].notice = notice.value.trim();
     });
   }
 
   function bind() {
-    root.querySelectorAll("[data-sw-state], [data-sw-listed]").forEach(function (box) {
+    root.querySelectorAll("[data-sw-state], [data-sw-listed], [data-sw-qr], [data-sw-pdf], [data-sw-beta]").forEach(function (box) {
       box.onchange = function () {
         readImports();
         saved = "";
@@ -284,6 +319,15 @@
         ? "Pause imports for " + paused.join(", ") + "? Users on app versions with switches will see your message instead of importing."
         : "Turn imports on for every state?";
       if (removed.length) question += "\n\nRemoved from the app's state list: " + removed.join(", ") + ".";
+      var extra = [];
+      STATES.forEach(function (s) {
+        var it = imports[s[0]];
+        if (it.qr === false) extra.push(s[1] + ": QR scan paused");
+        if (it.pdf === false) extra.push(s[1] + ": PDF upload paused");
+        if (typeof it.beta === "boolean") extra.push(s[1] + (it.beta ? ": labeled BETA" : ": BETA label removed"));
+        if (it.notice) extra.push(s[1] + ": notice shown");
+      });
+      if (extra.length) question += "\n\nOn app 5.3 and newer:\n" + extra.join("\n");
       if (!window.confirm(question)) return;
       var note = paused.length ? "Saved. Paused: " + paused.join(", ") + "." : "Saved. All states are on.";
       if (removed.length) note += " Removed from the list: " + removed.join(", ") + ".";
@@ -335,6 +379,28 @@
       ratingOn = rating.checked;
       saved = "";
       render();
+    };
+    var savePaywall = root.querySelector('[data-sw="save-paywall"]');
+    if (savePaywall) savePaywall.onclick = function () {
+      var val = function (name) { return root.querySelector('[data-sw="' + name + '"]').value.trim(); };
+      paywall = { banner: val("pw-banner"), headline: val("pw-headline"), body: val("pw-body"), free_waypoints: val("pw-free") };
+      var out = { banner: paywall.banner, headline: paywall.headline, body: paywall.body };
+      if (paywall.free_waypoints) {
+        var n = Number(paywall.free_waypoints);
+        if (!(n >= 1 && n <= 50) || Math.floor(n) !== n) {
+          error = "Free waypoints must be a whole number from 1 to 50, or empty for 4.";
+          render();
+          return;
+        }
+        out.free_waypoints = n;
+      }
+      var said = [];
+      if (out.banner) said.push("Banner: " + out.banner);
+      if (out.headline) said.push("Headline: " + out.headline);
+      if (out.body) said.push("Text: " + out.body);
+      said.push("Free waypoints: " + (out.free_waypoints || 4));
+      if (!window.confirm("Save this for every phone on app 5.3 or newer?\n\n" + said.join("\n"))) return;
+      save("paywall", out, "Saved. " + said.join(". ") + ".");
     };
     var saveMapbox = root.querySelector('[data-sw="save-mapbox"]');
     if (saveMapbox) saveMapbox.onclick = function () {
@@ -429,7 +495,12 @@
         requiredVersion = { ios: "", android: "", message: "" };
         ratingOn = true;
         mapboxKeys = { ios: "", android: "" };
+        paywall = { headline: "", body: "", banner: "", free_waypoints: "" };
         ((res.data && res.data.rows) || []).forEach(function (row) {
+          if (row.key === "paywall" && row.value && typeof row.value === "object") {
+            paywall = { headline: String(row.value.headline || ""), body: String(row.value.body || ""), banner: String(row.value.banner || ""),
+              free_waypoints: row.value.free_waypoints ? String(row.value.free_waypoints) : "" };
+          }
           if (row.key === "mapbox" && row.value && typeof row.value === "object") {
             mapboxKeys = { ios: String(row.value.ios || ""), android: String(row.value.android || "") };
           }

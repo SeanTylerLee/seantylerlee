@@ -737,3 +737,12 @@
   margin-left: auto;
   padding: 3px 8px;
 }
+
+/* Second line of a state row: QR, PDF, BETA and the notice. */
+.sw-row.sw-row-more {
+  padding: 2px 0 9px 26px;
+}
+
+.sw-row.sw-row-more .sw-toggle {
+  min-width: 0;
+}
