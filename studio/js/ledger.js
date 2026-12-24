@@ -39,6 +39,26 @@
         });
     }
 
+    function catOf(item) {
+      var c = M().trim(item.category || "");
+      return config.categories && config.categories.indexOf(c) >= 0 ? c : "";
+    }
+
+    function groupTotals(list) {
+      var map = {};
+      list.forEach(function (item) {
+        var c = catOf(item) || "No group yet";
+        if (!map[c]) map[c] = { name: c, total: 0, count: 0 };
+        map[c].total += M().yearTotal(item);
+        map[c].count += 1;
+      });
+      var order = config.categories.concat(["No group yet"]);
+      return order.filter(function (c) { return map[c]; }).map(function (c) {
+        map[c].total = M().round2(map[c].total);
+        return map[c];
+      });
+    }
+
     function totals() {
       var list = yearRows();
       var one = 0;
@@ -190,6 +210,15 @@
         '<div class="money-month-row"><span>Monthly recurring</span><strong>' + M().money(t.monthly) + "</strong></div>" +
         '<div class="money-month-row"><span>' + selectedYear + " total</span><strong>" + M().money(t.year) + "</strong></div></div>";
 
+      if (config.categories && list.length) {
+        html += '<div class="money-card"><h3>By group</h3>';
+        groupTotals(list).forEach(function (g) {
+          html += '<div class="money-month-row"><span>' + M().esc(g.name) +
+            ' <em style="color:#6b7388;font-style:normal;font-weight:600">(' + g.count + ")</em></span><strong>" + M().money(g.total) + "</strong></div>";
+        });
+        html += "</div>";
+      }
+
       if (missing.length) {
         html +=
           '<div class="money-banner-card"><p>' + missing.length +
@@ -203,8 +232,24 @@
           '<div class="money-empty">' + M().esc(config.empty) + "</div>" +
           '<div class="money-actions"><button class="btn btn-ghost" type="button" data-el="add2">Add</button></div>';
       } else {
-        list.forEach(function (item) {
+        var ordered = list;
+        var heads = {};
+        if (config.categories) {
+          ordered = [];
+          groupTotals(list).forEach(function (g) {
+            var first = true;
+            list.forEach(function (item) {
+              if ((catOf(item) || "No group yet") !== g.name) return;
+              if (first) { heads[item.id] = g; first = false; }
+              ordered.push(item);
+            });
+          });
+        }
+        ordered.forEach(function (item) {
           var open = item.id === expandedId;
+          if (heads[item.id]) {
+            html += '<div class="money-group-head"><span>' + M().esc(heads[item.id].name) + "</span><strong>" + M().money(heads[item.id].total) + "</strong></div>";
+          }
           html +=
             '<div class="money-card' + (open ? " is-open" : "") + '" data-id="' + item.id + '">' +
               '<button type="button" class="money-card-head" data-action="toggle">' +
@@ -217,6 +262,14 @@
               "</button>" +
               '<div class="money-card-body">' +
                 field(config.titleLabel, "title", item.title) +
+                (config.categories
+                  ? field("Group", "category",
+                      '<option value="">No group yet</option>' +
+                      config.categories.map(function (c) {
+                        return '<option value="' + M().esc(c) + '"' + (catOf(item) === c ? " selected" : "") + ">" + M().esc(c) + "</option>";
+                      }).join(""),
+                      "select")
+                  : "") +
                 '<div class="money-grid">' +
                   field("Amount", "amount", item.amount, "number") +
                   field("Date", "date", item.date, "date") +
@@ -321,7 +374,7 @@
           applyLocal(input, input.closest("[data-id]"));
           markDirty();
           var key = input.getAttribute("data-key");
-          if (key === "is_recurring" || key === "recurrence" || key === "date") {
+          if (key === "is_recurring" || key === "recurrence" || key === "date" || key === "category") {
             harvest();
             var item = rows.filter(function (r) { return r.id === input.closest("[data-id]").getAttribute("data-id"); })[0];
             if (item && key === "date") {
@@ -458,6 +511,7 @@
           notes: src.notes || "",
           series_id: src.series_id
         };
+        if (config.categories) row.category = src.category || "";
         if (config.extraInsert) Object.assign(row, { source_invoice_number: "", source_payment_key: "" });
         return row;
       });
@@ -673,6 +727,7 @@
           recurring_month_count: Number(item.recurring_month_count) || 0,
           notes: item.notes || ""
         };
+        if (config.categories) patch.category = catOf(item);
         return db.from(config.table).update(patch).eq("id", item.id);
       });
       Promise.all(jobs).then(function (results) {
@@ -1047,7 +1102,20 @@
     untitled: "Untitled expense",
     titleLabel: "What it is",
     exportLabel: "Export year PDF",
-    panelClass: "expenses-panel"
+    panelClass: "expenses-panel",
+    categories: [
+      "Advertising",
+      "Software and subscriptions",
+      "App store and developer fees",
+      "Domains and hosting",
+      "Legal and filing fees",
+      "Equipment",
+      "Office and supplies",
+      "Phone and internet",
+      "Travel and mileage",
+      "Contract help",
+      "Other"
+    ]
   });
 
   window.STLIncome = createLedger({
