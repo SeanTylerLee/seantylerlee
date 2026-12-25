@@ -372,6 +372,119 @@
     return html + "</section>";
   }
 
+  // ---- Phones with location turned off ------------------------------------------------
+  // Built from every location report in the loaded 30 days (not the range picker): one line
+  // per phone, newest report first, with a message box that sends a private notice to each
+  // ticked phone. A phone is unticked to start with when it has reported other activity a
+  // day or more after its last "location off" report (it has probably been fixed since).
+  var LOC_SUBJECT = "Turn on Location for Permit Path";
+  var LOC_MESSAGE = "Location is turned off for Permit Path on your phone. The app cannot show where you are or navigate without it.\n\n" +
+    "Open your phone's Settings, find Permit Path, tap Location, and allow it while using the app. Also make sure Precise Location is turned on.";
+  var locSubject = LOC_SUBJECT;
+  var locMessage = LOC_MESSAGE;
+  var locPicked = null;      // install id -> true/false once the list has been shown
+  var locSending = false;
+  var locResult = "";
+  var locOpen = false;
+
+  function locationPhones() {
+    var latestAny = {};
+    var byPhone = {};
+    rows.forEach(function (r) {
+      var id = r.install_id;
+      if (!id) return;
+      var at = new Date(r.created_at || "").getTime();
+      if (!(at > 0)) return;
+      if (!latestAny[id] || at > latestAny[id]) latestAny[id] = at;
+      if (r.kind !== "location") return;
+      if (fPlatform && r.platform !== fPlatform) return;
+      if (!byPhone[id] || at > byPhone[id].at) byPhone[id] = { id: id, at: at, row: r, count: 0 };
+    });
+    rows.forEach(function (r) { if (r.kind === "location" && byPhone[r.install_id]) byPhone[r.install_id].count += 1; });
+    return Object.keys(byPhone).map(function (id) {
+      var p = byPhone[id];
+      p.lastSeen = latestAny[id] || p.at;
+      p.maybeFixed = p.lastSeen - p.at >= 24 * 60 * 60 * 1000;
+      return p;
+    }).sort(function (a, b) { return b.at - a.at; });
+  }
+
+  function locationPickedIds(phones) {
+    if (!locPicked) {
+      locPicked = {};
+      phones.forEach(function (p) { locPicked[p.id] = !p.maybeFixed; });
+    }
+    phones.forEach(function (p) { if (!(p.id in locPicked)) locPicked[p.id] = !p.maybeFixed; });
+    return phones.filter(function (p) { return locPicked[p.id]; }).map(function (p) { return p.id; });
+  }
+
+  function locationHtml() {
+    var phones = locationPhones();
+    var html = '<section class="diag-section"><h3>Phones with location turned off</h3>';
+    if (!phones.length) return html + '<p class="diag-empty">No phone has reported location turned off in the last 30 days.</p></section>';
+    var picked = locationPickedIds(phones);
+    html += '<button type="button" class="diag-group' + (locOpen ? " is-open" : "") + '" data-loc-toggle="1">' +
+      '<span class="diag-count">' + phones.length + "</span>" +
+      '<span class="diag-group-main"><strong>Phones that reported location off</strong>' +
+      "<span>Last 30 days. Tap to see the phones and send them a message.</span></span>" +
+      '<span class="diag-group-meta">' + picked.length + " ticked · last " + esc(when(phones[0].row.created_at)) + "</span></button>";
+    if (!locOpen) return html + "</section>";
+    html += '<div class="diag-rows">';
+    html += '<p class="diag-hint">Ticked phones get the message. A phone is unticked to start with when it has been used a day or more after its last report, which usually means the driver has turned location back on.</p>';
+    html += '<div class="diag-loc-form">' +
+      '<input type="text" class="diag-loc-subject" data-loc-subject="1" maxlength="120" value="' + esc(locSubject) + '" placeholder="Subject" />' +
+      '<textarea class="diag-loc-message" data-loc-message="1" rows="5" maxlength="2000">' + esc(locMessage) + "</textarea>" +
+      '<div class="diag-loc-actions">' +
+        '<button type="button" class="diag-loc-send" data-loc-send="1"' + (locSending || !picked.length ? " disabled" : "") + ">" +
+          (locSending ? "Sending…" : "Send to " + picked.length + (picked.length === 1 ? " phone" : " phones")) + "</button>" +
+        '<button type="button" class="diag-loc-btn" data-loc-all="1">Tick all</button>' +
+        '<button type="button" class="diag-loc-btn" data-loc-none="1">Untick all</button>' +
+        (locResult ? '<span class="diag-loc-result">' + esc(locResult) + "</span>" : "") +
+      "</div></div>";
+    phones.forEach(function (p) {
+      var r = p.row;
+      html += '<div class="diag-row">' +
+        '<div class="diag-row-top">' +
+          '<label class="diag-loc-tick"><input type="checkbox" data-loc-pick="' + esc(p.id) + '"' + (locPicked[p.id] ? " checked" : "") + " /> Send</label>" +
+          "<span>Phone " + phoneButton(p.id) + "</span>" +
+          '<span class="diag-when">' + esc(when(r.created_at)) + "</span>" +
+          '<span class="diag-meta">' + esc(deviceLine(r)) + "</span></div>" +
+        '<div class="diag-detail">' + esc(reasonLabel(r.reason)) + (p.count > 1 ? " · reported " + p.count + " times" : "") +
+          (p.maybeFixed ? " · used again " + esc(when(new Date(p.lastSeen).toISOString())) + " with no new report" : "") + "</div>" +
+      "</div>";
+    });
+    return html + "</div></section>";
+  }
+
+  function sendLocationMessage() {
+    var client = window.STLLocalApi;
+    var ids = locationPickedIds(locationPhones());
+    var subject = String(locSubject || "").trim();
+    var message = String(locMessage || "").trim();
+    if (!client || !ids.length || locSending) return;
+    if (!message) { locResult = "Write a message first."; render(); return; }
+    if (!window.confirm("Send this message to " + ids.length + (ids.length === 1 ? " phone" : " phones") + "?\n\n" + (subject || message.slice(0, 120)))) return;
+    locSending = true;
+    locResult = "";
+    render();
+    var sent = 0;
+    var failed = 0;
+    var next = function (i) {
+      if (i >= ids.length) {
+        locSending = false;
+        locResult = "Sent to " + sent + (sent === 1 ? " phone" : " phones") + (failed ? ", " + failed + " could not be sent" : "") +
+          ". Each driver sees it the next time they open the app.";
+        render();
+        return;
+      }
+      client.post("/api/permitpath-install/notice", { install_id: ids[i], subject: subject, message: message }).then(function (res) {
+        if (res.ok) { sent += 1; locPicked[ids[i]] = false; } else { failed += 1; }
+        next(i + 1);
+      }).catch(function () { failed += 1; next(i + 1); });
+    };
+    next(0);
+  }
+
   function reportRowHtml(r) {
     var x = extra(r);
     var bits = [];
@@ -599,7 +712,7 @@
     if (fInstall) {
       html += historyHtml(list);
     } else {
-      html += problemsHtml(list) + importsHtml(list) + offRouteHtml(list) + tripsHtml(list) + snapHtml(list) + mapboxHtml(list);
+      html += problemsHtml(list) + locationHtml() + importsHtml(list) + offRouteHtml(list) + tripsHtml(list) + snapHtml(list) + mapboxHtml(list);
     }
     content.innerHTML = html;
     bindContent();
@@ -660,6 +773,32 @@
         if (!window.confirm(text + " This cannot be undone.")) return;
         removeReports(ids);
       };
+    });
+    root.querySelectorAll("[data-loc-toggle]").forEach(function (btn) {
+      btn.onclick = function () { locOpen = !locOpen; render(); };
+    });
+    root.querySelectorAll("[data-loc-pick]").forEach(function (box) {
+      box.onchange = function () {
+        if (!locPicked) locPicked = {};
+        locPicked[box.getAttribute("data-loc-pick") || ""] = box.checked;
+        render();
+      };
+    });
+    root.querySelectorAll("[data-loc-all], [data-loc-none]").forEach(function (btn) {
+      btn.onclick = function () {
+        var on = btn.hasAttribute("data-loc-all");
+        locationPhones().forEach(function (p) { locPicked[p.id] = on; });
+        render();
+      };
+    });
+    root.querySelectorAll("[data-loc-subject]").forEach(function (input) {
+      input.oninput = function () { locSubject = input.value; };
+    });
+    root.querySelectorAll("[data-loc-message]").forEach(function (input) {
+      input.oninput = function () { locMessage = input.value; };
+    });
+    root.querySelectorAll("[data-loc-send]").forEach(function (btn) {
+      btn.onclick = function () { sendLocationMessage(); };
     });
     root.querySelectorAll("[data-install]").forEach(function (btn) {
       btn.onclick = function (event) {
