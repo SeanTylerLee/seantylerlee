@@ -567,6 +567,9 @@ html.is-phone .app.is-notifications .ops-card {
 .inbox-tag.is-permit_sample { background: rgba(14, 165, 233, 0.16); color: #0369a1; }
 .inbox-tag.is-okpdf_upload { background: rgba(220, 38, 38, 0.14); color: #b91c1c; }
 .inbox-tag.is-lapdf_upload { background: rgba(124, 58, 237, 0.14); color: #6d28d9; }
+.inbox-tag.is-mopdf_upload { background: rgba(37, 99, 235, 0.14); color: #1d4ed8; }
+.inbox-tag.is-arpdf_upload { background: rgba(5, 150, 105, 0.14); color: #047857; }
+.inbox-tag.is-tnpdf_upload { background: rgba(217, 119, 6, 0.16); color: #b45309; }
 .inbox-tag.is-fleet_replace { background: rgba(26, 112, 235, 0.18); color: #1558c0; }
 .inbox-tag.is-archived { background: rgba(0, 0, 0, 0.08); color: var(--muted); }
 .inbox-tag.is-replied { background: rgba(56, 179, 117, 0.18); color: #1b6b32; }

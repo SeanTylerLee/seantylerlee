@@ -8,6 +8,9 @@
     { id: "permit_sample", title: "Permit sample" },
     { id: "okpdf_upload", title: "OKPDF Upload" },
     { id: "lapdf_upload", title: "LAPDF Upload" },
+    { id: "mopdf_upload", title: "MOPDF Upload" },
+    { id: "arpdf_upload", title: "ARPDF Upload" },
+    { id: "tnpdf_upload", title: "TNPDF Upload" },
     { id: "permit_fail", title: "Failed Permit" },
     { id: "haulpath_report", title: "Haul Path report" },
     { id: "fleet_replace", title: "Code replacement" },
@@ -330,7 +333,7 @@
       var label = trim(item.name) || trim(item.email) || (draft && draft.number) || "Message";
       var extra = item.source === "quote"
         ? money((draft && draft.total != null) ? draft.total : quotePayload(item).total)
-        : (item.source === "permit_sample" || item.source === "okpdf_upload" || item.source === "lapdf_upload" || item.source === "permit_fail"
+        : (item.source === "permit_sample" || item.source === "okpdf_upload" || item.source === "lapdf_upload" || item.source === "mopdf_upload" || item.source === "arpdf_upload" || item.source === "tnpdf_upload" || item.source === "permit_fail"
           ? (filesOf(item).length === 1 ? "1 file" : filesOf(item).length + " files")
           : "");
       var snip = snippet(item.message);
