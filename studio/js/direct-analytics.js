@@ -11,6 +11,8 @@
   var filter = "all";
   // "" = the usual order; otherwise most to least by miles, imports or days since first open.
   var sortBy = "";
+  // "" = every app version; otherwise only phones on this version ("Unknown" = none reported).
+  var versionPick = "";
   var calendarMonth = "";
   var selectedDay = "";
   var loading = false;
@@ -359,8 +361,13 @@
     return 0;
   }
 
+  function versionOf(row) {
+    return String(row.app_version || "").trim() || "Unknown";
+  }
+
   function visibleRows() {
     return rows.filter(function (row) {
+      if (versionPick && versionOf(row) !== versionPick) return false;
       if (filter === "fleet") return !!fleetForInstall(row.install_id);
       if (filter === "ios" || filter === "android") return row.platform === filter;
       if (filter === "subscribed") return !!row.is_subscribed;
@@ -632,7 +639,29 @@
         '<select class="tos-subtab direct-sort' + (sortBy ? " is-on" : "") + '" data-sort aria-label="Sort phones">' +
         [["", "Sort: usual order"], ["seen", "Sort: last used"], ["miles", "Sort: miles"], ["imports", "Sort: imports"], ["days", "Sort: days since first"]].map(function (item) {
           return '<option value="' + item[0] + '"' + (sortBy === item[0] ? " selected" : "") + ">" + item[1] + "</option>";
-        }).join("") + "</select>";
+        }).join("") + "</select>" +
+        (function () {
+          var counts = {};
+          rows.forEach(function (row) { var v = versionOf(row); counts[v] = (counts[v] || 0) + 1; });
+          var versions = Object.keys(counts).sort(function (a, b) {
+            if (a === "Unknown") return 1;
+            if (b === "Unknown") return -1;
+            return compareVersions(b, a);
+          });
+          if (versionPick && !counts[versionPick]) versions.unshift(versionPick);
+          return '<select class="tos-subtab direct-sort' + (versionPick ? " is-on" : "") + '" data-version aria-label="Show one app version">' +
+            '<option value="">Version: all</option>' +
+            versions.map(function (v) {
+              return '<option value="' + esc(v) + '"' + (versionPick === v ? " selected" : "") + ">Version " + esc(v) + " (" + (counts[v] || 0) + ")</option>";
+            }).join("") + "</select>";
+        })();
+      var versionBox = bar.querySelector("[data-version]");
+      if (versionBox) {
+        versionBox.onchange = function () {
+          versionPick = versionBox.value || "";
+          render();
+        };
+      }
       var sortBox = bar.querySelector("[data-sort]");
       if (sortBox) {
         sortBox.onchange = function () {
@@ -991,6 +1020,7 @@
       fleetError = "";
       filter = "all";
       sortBy = "";
+      versionPick = "";
       calendarMonth = "";
       selectedDay = "";
       error = "";
